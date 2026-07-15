@@ -18,3 +18,7 @@ live-build/cache/
 live-build/config/packages.chroot/
 live-build/wget-log*
 .claude/
+live-build/config/includes.chroot/usr/share/backgrounds/
+live-build/config/includes.chroot/usr/share/phantom-os/wallpaper.png
+assets/wallpaper.png
+efi-work/
