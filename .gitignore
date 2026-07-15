@@ -15,3 +15,6 @@ scripts/phantom-admin.sh
 *.tmp
 *.log
 live-build/cache/
+live-build/config/packages.chroot/
+live-build/wget-log*
+.claude/
