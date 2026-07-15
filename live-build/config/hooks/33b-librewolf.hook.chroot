@@ -1,0 +1,31 @@
+#!/bin/bash
+set -e
+echo "[Hook 33] Installing LibreWolf..."
+
+# Install extrepo
+apt-get install -y --no-install-recommends extrepo
+
+# Enable LibreWolf repository
+extrepo enable librewolf
+
+# Update and install LibreWolf
+apt-get update
+apt-get install -y --no-install-recommends librewolf
+
+# Create desktop launcher
+cat > /usr/share/applications/librewolf.desktop << 'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=LibreWolf
+GenericName=Web Browser
+Comment=Daily Mode — Compatible with all websites
+Exec=librewolf %u
+Icon=librewolf
+Categories=Network;WebBrowser;
+Terminal=false
+StartupNotify=true
+StartupWMClass=LibreWolf
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+DESKTOP
+
+echo "[Hook 33] LibreWolf installed."

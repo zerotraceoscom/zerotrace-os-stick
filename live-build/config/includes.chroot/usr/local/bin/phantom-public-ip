@@ -1,0 +1,13 @@
+#!/bin/bash
+CACHE=/tmp/phantom-public-ip
+CACHE_AGE=60
+if [ -f "$CACHE" ]; then
+    AGE=$(( $(date +%s) - $(stat -c %Y "$CACHE") ))
+    if [ "$AGE" -lt "$CACHE_AGE" ]; then
+        cat "$CACHE"
+        exit 0
+    fi
+fi
+IP=$(curl -s --max-time 4 https://api.ipify.org 2>/dev/null || echo "N/A")
+echo "$IP" > "$CACHE"
+echo "$IP"

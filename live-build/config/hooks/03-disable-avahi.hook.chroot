@@ -1,0 +1,6 @@
+#!/bin/bash
+set -e
+echo "[Hook 03] Disabling avahi..."
+systemctl disable avahi-daemon 2>/dev/null || true
+systemctl mask avahi-daemon 2>/dev/null || true
+echo "[Hook 03] Avahi disabled."

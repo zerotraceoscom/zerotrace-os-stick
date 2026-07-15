@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+echo "[Hook 34] Configuring Firejail sandbox..."
+apt-get install -y firejail 2>/dev/null || true
+echo "phantom" >> /etc/firejail/firejail.users
+if [ -f /usr/bin/vlc ]; then
+    ln -sf /usr/bin/firejail /usr/local/bin/vlc
+fi
+if [ -f /usr/bin/evince ]; then
+    ln -sf /usr/bin/firejail /usr/local/bin/evince
+fi
+cat > /etc/firejail/mullvad-browser.profile << 'EOF'
+ignore
+EOF
+echo "[Hook 34] Firejail configured."

@@ -1,0 +1,67 @@
+#!/bin/bash
+# Zero Trace OS — automatic Proton Drive backup every 7 days
+# Runs at boot if backup is configured and 7+ days have passed
+
+RCLONE_CONF="/home/phantom/.config/rclone/rclone.conf"
+LAST_BACKUP_FILE="/home/phantom/.config/phantom-os/last-backup"
+LOCK_FILE="/tmp/phantom-backup.lock"
+
+# Only run if rclone is configured (backup was set up by user)
+if [ ! -f "$RCLONE_CONF" ]; then
+    exit 0
+fi
+
+# Only run if Proton Drive remote exists
+if ! rclone listremotes --config "$RCLONE_CONF" 2>/dev/null | grep -q "proton"; then
+    exit 0
+fi
+
+# Prevent duplicate runs
+if [ -f "$LOCK_FILE" ]; then
+    exit 0
+fi
+touch "$LOCK_FILE"
+
+# Check last backup date
+DAYS_SINCE=999
+if [ -f "$LAST_BACKUP_FILE" ]; then
+    LAST_TS=$(cat "$LAST_BACKUP_FILE" 2>/dev/null || echo 0)
+    NOW_TS=$(date +%s)
+    DIFF=$(( NOW_TS - LAST_TS ))
+    DAYS_SINCE=$(( DIFF / 86400 ))
+fi
+
+if [ "$DAYS_SINCE" -lt 7 ]; then
+    rm -f "$LOCK_FILE"
+    exit 0
+fi
+
+# Notify user
+DISPLAY=:0 XAUTHORITY=/home/phantom/.Xauthority \
+    su -c 'notify-send "Zero Trace OS" "Automatic backup to Proton Drive starting..." \
+    --icon=drive-removable-media' phantom 2>/dev/null || true
+
+# Run backup (Documents and Downloads only)
+BACKUP_SRC="/home/phantom/Documents /home/phantom/Downloads"
+BACKUP_DEST="proton:PhantomOS-Backup"
+
+for SRC in $BACKUP_SRC; do
+    if [ -d "$SRC" ]; then
+        rclone sync "$SRC" "$BACKUP_DEST/$(basename $SRC)" \
+            --config "$RCLONE_CONF" \
+            --timeout 60s \
+            --retries 2 \
+            --log-file /tmp/phantom-backup.log 2>/dev/null || true
+    fi
+done
+
+# Update last backup timestamp
+mkdir -p "$(dirname $LAST_BACKUP_FILE)"
+date +%s > "$LAST_BACKUP_FILE"
+
+# Notify user — done
+DISPLAY=:0 XAUTHORITY=/home/phantom/.Xauthority \
+    su -c 'notify-send "Zero Trace OS" "Backup to Proton Drive completed." \
+    --icon=drive-removable-media' phantom 2>/dev/null || true
+
+rm -f "$LOCK_FILE"

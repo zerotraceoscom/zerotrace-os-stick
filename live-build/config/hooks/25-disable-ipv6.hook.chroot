@@ -1,0 +1,23 @@
+#!/bin/bash
+set -e
+echo "[Hook 25] Disabling IPv6..."
+cat > /etc/sysctl.d/99-disable-ipv6.conf << 'EOF'
+net.ipv6.conf.all.disable_ipv6=1
+net.ipv6.conf.default.disable_ipv6=1
+net.ipv6.conf.lo.disable_ipv6=1
+EOF
+cat > /etc/systemd/system/phantom-disable-ipv6.service << 'EOF'
+[Unit]
+Description=Zero Trace OS Disable IPv6
+After=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/sbin/sysctl -p /etc/sysctl.d/99-disable-ipv6.conf
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable phantom-disable-ipv6.service
+echo "[Hook 25] IPv6 disabled."

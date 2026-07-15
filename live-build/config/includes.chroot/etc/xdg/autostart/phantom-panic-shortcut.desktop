@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom Panic Shortcut
+Exec=/usr/local/bin/phantom-setup-panic-key
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,54 @@
+#!/bin/bash
+set -e
+echo "[Hook 11] Installing Mullvad Browser..."
+
+MULLVAD_URL="https://cdn.mullvad.net/browser/15.0.16/mullvad-browser-linux-x86_64-15.0.16.tar.xz"
+MULLVAD_TAR="/tmp/mullvad-browser.tar.xz"
+
+curl -L -o "$MULLVAD_TAR" "$MULLVAD_URL"
+tar -xJf "$MULLVAD_TAR" -C /opt/
+find /opt -maxdepth 1 -name "mullvad-browser*" -type d ! -name "mullvad-browser" \
+    -exec mv {} /opt/mullvad-browser \; 2>/dev/null || true
+chown -R 1000:1000 /opt/mullvad-browser
+rm -f "$MULLVAD_TAR"
+
+# Create launcher
+cat > /usr/local/bin/mullvad-browser << 'SCRIPT'
+#!/bin/bash
+rm -f /opt/mullvad-browser/Browser/TorBrowser/Data/Browser/profile.default/lock 2>/dev/null
+cd /opt/mullvad-browser/Browser
+exec ./start-mullvad-browser "$@"
+SCRIPT
+chmod +x /usr/local/bin/mullvad-browser
+
+# Fix desktop file
+cat > /usr/share/applications/mullvad-browser.desktop << 'DESKTOP'
+[Desktop Entry]
+Type=Application
+Name=Mullvad Browser
+GenericName=Web Browser
+Comment=Privacy-focused web browser
+Exec=/usr/local/bin/mullvad-browser
+Icon=/opt/mullvad-browser/Browser/browser/chrome/icons/default/default128.png
+Categories=Network;WebBrowser;Security;
+Terminal=false
+StartupNotify=true
+StartupWMClass=Mullvad Browser
+DESKTOP
+
+echo "[Hook 11] Done. Exec: $(grep ^Exec /usr/share/applications/mullvad-browser.desktop)"
+
+# Set DuckDuckGo as homepage via policies.json
+mkdir -p /opt/mullvad-browser/Browser/distribution
+cat > /opt/mullvad-browser/Browser/distribution/policies.json << 'POLICY'
+{
+  "policies": {
+    "Homepage": {
+      "URL": "https://duckduckgo.com",
+      "Locked": false,
+      "StartPage": "homepage"
+    }
+  }
+}
+POLICY
+chown -R 1000:1000 /opt/mullvad-browser/Browser/distribution

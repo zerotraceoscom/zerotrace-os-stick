@@ -1,0 +1,8 @@
+#!/bin/bash
+set -e
+echo "[Hook 99] Cleanup..."
+rm -rf /opt/phantom-staging 2>/dev/null || true
+apt-get clean 2>/dev/null || true
+rm -rf /tmp/* 2>/dev/null || true
+find /var/log -type f -delete 2>/dev/null || true
+echo "[Hook 99] Cleanup done."

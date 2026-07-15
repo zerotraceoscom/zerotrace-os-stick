@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom Backup
+Exec=/usr/local/bin/phantom-backup-wizard
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=20
+Comment=Automatic backup of encrypted storage

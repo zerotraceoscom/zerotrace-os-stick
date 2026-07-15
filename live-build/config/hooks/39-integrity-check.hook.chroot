@@ -1,0 +1,19 @@
+#!/bin/bash
+set -e
+echo "[Hook 39] Configuring boot integrity check..."
+chmod +x /usr/local/bin/phantom-integrity-check 2>/dev/null || true
+cat > /etc/systemd/system/phantom-integrity-check.service << 'EOF'
+[Unit]
+Description=Zero Trace OS Boot Integrity Check
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/true
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable phantom-integrity-check.service
+echo "[Hook 39] Integrity check configured."

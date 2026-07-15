@@ -1,0 +1,102 @@
+#!/bin/bash
+set -o pipefail
+
+ACCOUNT="$1"
+WG_CONF="/etc/wireguard/wg0.conf"
+STATE_DIR="/var/lib/phantom-vpn"
+MULLVAD_WG_API="https://api.mullvad.net/wg/"
+MULLVAD_RELAY_API="https://api.mullvad.net/app/v1/relays"
+
+if [ -z "$ACCOUNT" ]; then
+    echo "ERROR: Mullvad account number required."
+    exit 1
+fi
+
+if ! echo "$ACCOUNT" | grep -qE '^[0-9]{16}$'; then
+    echo "ERROR: Invalid account number. Must be exactly 16 digits."
+    exit 1
+fi
+
+echo "Generating WireGuard keypair..."
+PRIVATE_KEY=$(wg genkey)
+PUBLIC_KEY=$(echo "$PRIVATE_KEY" | wg pubkey)
+
+echo "Registering with Mullvad servers..."
+MULLVAD_RESPONSE=$(curl -s --max-time 30 \
+    --data-urlencode "account=${ACCOUNT}" --data-urlencode "pubkey=${PUBLIC_KEY}" \
+    "https://api.mullvad.net/wg/" 2>&1)
+CURL_EXIT=$?
+
+if [ $CURL_EXIT -ne 0 ] || [ -z "$MULLVAD_RESPONSE" ]; then
+    echo "ERROR: Could not reach Mullvad API. (curl exit: $CURL_EXIT)"
+    exit 1
+fi
+
+ASSIGNED_IP=$(echo "$MULLVAD_RESPONSE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/[0-9]+' | head -1)
+if [ -z "$ASSIGNED_IP" ]; then
+    ASSIGNED_IP=$(echo "$MULLVAD_RESPONSE" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -1)
+    [ -n "$ASSIGNED_IP" ] && ASSIGNED_IP="${ASSIGNED_IP}/32"
+fi
+if [ -z "$ASSIGNED_IP" ]; then
+    echo "ERROR: Mullvad registration failed: $MULLVAD_RESPONSE"
+    exit 1
+fi
+echo "VPN address assigned: $ASSIGNED_IP"
+
+echo "Fetching server list..."
+RELAY_JSON=$(curl -s --max-time 30 "https://api.mullvad.net/app/v1/relays" 2>/dev/null) || RELAY_JSON=""
+
+SERVER_LINE=""
+if [ -n "$RELAY_JSON" ]; then
+    SERVER_LINE=$(echo "$RELAY_JSON" | jq -r '
+        .wireguard.relays[] |
+        select(.active == true) |
+        select(.location | test("^(ro|hu|bg|at|de|cz|pl|se|nl)-")) |
+        "\(.ipv4_addr_in) \(.public_key) 51820"
+    ' 2>/dev/null | shuf | head -1)
+
+    if [ -z "$SERVER_LINE" ]; then
+        SERVER_LINE=$(echo "$RELAY_JSON" | jq -r '
+            .wireguard.relays[] |
+            select(.active == true) |
+            "\(.ipv4_addr_in) \(.public_key) 51820"
+        ' 2>/dev/null | shuf | head -1)
+    fi
+fi
+
+if [ -z "$SERVER_LINE" ]; then
+    echo "ERROR: Could not retrieve server list from Mullvad."
+    exit 1
+fi
+
+SERVER_IP=$(echo "$SERVER_LINE" | awk '{print $1}')
+SERVER_PUBKEY=$(echo "$SERVER_LINE" | awk '{print $2}')
+SERVER_PORT=$(echo "$SERVER_LINE" | awk '{print $3}')
+echo "Selected server: $SERVER_IP:$SERVER_PORT"
+
+cat > "$WG_CONF" << WGCONF
+[Interface]
+PrivateKey = ${PRIVATE_KEY}
+Address = ${ASSIGNED_IP}
+DNS = 10.64.0.1
+
+[Peer]
+PublicKey = ${SERVER_PUBKEY}
+Endpoint = ${SERVER_IP}:${SERVER_PORT}
+AllowedIPs = 0.0.0.0/0
+PersistentKeepalive = 25
+WGCONF
+
+chmod 600 "$WG_CONF"
+
+mkdir -p "$STATE_DIR"
+echo "$ACCOUNT" > "$STATE_DIR/account"
+chmod 600 "$STATE_DIR/account"
+echo "$SERVER_IP" > "$STATE_DIR/server"
+
+echo ""
+echo "SUCCESS: Mullvad VPN configured."
+echo "  Server:   $SERVER_IP:$SERVER_PORT"
+echo "  VPN IP:   $ASSIGNED_IP"
+echo ""
+echo "Run 'phantom-vpn-connect' to activate VPN."

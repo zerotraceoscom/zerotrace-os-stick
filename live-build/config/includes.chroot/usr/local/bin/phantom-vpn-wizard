@@ -1,0 +1,145 @@
+#!/bin/bash
+
+export DISPLAY="${DISPLAY:-:0}"
+export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/1000/bus}"
+
+SESSION_FLAG="/tmp/phantom-vpn-wizard-shown"
+
+if [ "$1" != "--force" ] && [ -f "$SESSION_FLAG" ]; then
+    exit 0
+fi
+touch "$SESSION_FLAG"
+
+# If VPN already configured in RAM, skip
+if [ -f "/etc/wireguard/wg0.conf" ]; then
+    exit 0
+fi
+
+# ── Step 1: Wait for internet connection (max 3 minutes) ────────────────────
+INET_WAIT=0
+while [ $INET_WAIT -lt 180 ]; do
+    if curl -s --max-time 3 "https://1.1.1.1" > /dev/null 2>&1; then
+        break
+    fi
+    sleep 5
+    INET_WAIT=$(( INET_WAIT + 5 ))
+done
+
+if [ $INET_WAIT -ge 180 ]; then
+    exit 0
+fi
+
+# ── Step 2: Wait for ZeroTraceVault (max 60s after internet) ──────────────────
+VAULT_VPN="/media/phantom/PhantomVault/vpn"
+VAULT_WAIT=0
+while [ $VAULT_WAIT -lt 60 ]; do
+    if [ -d "/media/phantom/PhantomVault" ]; then
+        break
+    fi
+    sleep 5
+    VAULT_WAIT=$(( VAULT_WAIT + 5 ))
+done
+
+# ── Step 3: Restore from vault if available ─────────────────────────────────
+if [ -d "$VAULT_VPN" ] && [ -f "$VAULT_VPN/wg0.conf" ]; then
+    sudo cp "$VAULT_VPN/wg0.conf" /etc/wireguard/wg0.conf
+    sudo chmod 600 /etc/wireguard/wg0.conf
+    if [ -f "$VAULT_VPN/account" ]; then
+        sudo mkdir -p /var/lib/phantom-vpn
+        sudo cp "$VAULT_VPN/account" /var/lib/phantom-vpn/account
+        sudo chmod 600 /var/lib/phantom-vpn/account
+    fi
+    sudo /usr/local/bin/phantom-vpn-connect > /dev/null 2>&1 || true
+    exit 0
+fi
+
+# ── Step 4: Wait 15 seconds after internet before showing wizard ────────────
+sleep 15
+
+# ── Step 5: Show VPN wizard dialog ──────────────────────────────────────────
+zenity --question \
+    --title="Zero Trace OS — VPN Setup" \
+    --text="<big><b>VPN Protection Setup</b></big>\n\n<b>Without VPN:</b>  40% protection  —  your real IP is visible, ISP sees your traffic\n<b>With Mullvad VPN:</b>  95% protection  —  IP hidden, traffic encrypted\n\nDo you want to activate Mullvad VPN?\n\n<small>Requires a Mullvad account — €5/month  |  mullvad.net</small>" \
+    --ok-label="Yes, activate VPN" \
+    --cancel-label="Not now (40%)" \
+    --width=500 \
+    2>/dev/null || {
+    zenity --warning \
+        --title="Zero Trace OS" \
+        --text="You are starting with <b>40% protection</b>.\n\nYour real IP address is visible to websites and your ISP.\n\nYou can activate VPN at any time from the menu:\n<i>Applications → Mullvad VPN Setup</i>" \
+        --width=420 \
+        --icon-name=dialog-warning \
+        2>/dev/null
+    exit 0
+}
+
+while true; do
+    ACCOUNT=$(zenity --entry \
+        --title="Zero Trace OS — Mullvad VPN" \
+        --text="Enter your Mullvad account number:\n<small>16 digits  —  find it at mullvad.net after logging in</small>" \
+        --width=440 \
+        2>/dev/null) || exit 0
+
+    ACCOUNT=$(echo "$ACCOUNT" | tr -d ' \t\n')
+
+    if echo "$ACCOUNT" | grep -qE '^[0-9]{16}$'; then
+        break
+    fi
+
+    zenity --error \
+        --title="Invalid Account Number" \
+        --text="The account number must be exactly <b>16 digits</b>.\n\nYou entered: <b>${ACCOUNT:-nothing}</b>\n\nPlease try again." \
+        --width=380 \
+        2>/dev/null
+done
+
+LOGFILE=$(mktemp /tmp/phantom-vpn-setup-XXXX.log)
+
+sudo /usr/local/bin/phantom-vpn-setup "$ACCOUNT" > "$LOGFILE" 2>&1 &
+SETUP_PID=$!
+
+zenity --progress \
+    --title="Zero Trace OS — VPN Configuration" \
+    --text="Connecting to Mullvad...\n<small>Generating keys and registering server (10-30 seconds)</small>" \
+    --pulsate \
+    --no-cancel \
+    --width=440 \
+    2>/dev/null &
+ZENITY_PID=$!
+
+wait $SETUP_PID
+SETUP_EXIT=$?
+
+kill $ZENITY_PID 2>/dev/null
+wait $ZENITY_PID 2>/dev/null
+
+SETUP_OUTPUT=$(cat "$LOGFILE" 2>/dev/null)
+rm -f "$LOGFILE"
+
+if [ "$SETUP_EXIT" = "0" ]; then
+    sudo /usr/local/bin/phantom-vpn-connect > /dev/null 2>&1 || true
+
+    # Save VPN config to ZeroTraceVault for persistence across reboots
+    VAULT_VPN="/media/phantom/PhantomVault/vpn"
+    if [ -d "/media/phantom/PhantomVault" ]; then
+        sudo mkdir -p "$VAULT_VPN"
+        sudo cp /etc/wireguard/wg0.conf "$VAULT_VPN/wg0.conf"
+        sudo cp /var/lib/phantom-vpn/account "$VAULT_VPN/account" 2>/dev/null || true
+        sudo chmod 755 "$VAULT_VPN"
+        sudo chmod 644 "$VAULT_VPN/wg0.conf" "$VAULT_VPN/account" 2>/dev/null || true
+    fi
+
+    zenity --info \
+        --title="Zero Trace OS — VPN Active" \
+        --text="<big><b>✓  Mullvad VPN activated!</b></big>\n\nProtection: <b>95%</b>\nIP hidden  |  traffic encrypted via WireGuard\nMullvad DNS: 10.64.0.1\n\nVPN will activate automatically on every boot." \
+        --width=420 \
+        --icon-name=network-vpn \
+        2>/dev/null
+else
+    ERR_LINE=$(echo "$SETUP_OUTPUT" | grep "ERROR:" | head -1)
+    zenity --error \
+        --title="VPN Configuration Error" \
+        --text="VPN configuration failed.\n\n<b>${ERR_LINE:-Unknown error — check internet connection}</b>\n\nPlease check:\n• Your Mullvad account number (16 digits)\n• Internet connection\n\nTry again from the menu: <i>Mullvad VPN Setup</i>" \
+        --width=480 \
+        2>/dev/null
+fi

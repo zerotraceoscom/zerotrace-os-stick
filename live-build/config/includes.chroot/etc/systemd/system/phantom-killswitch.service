@@ -1,0 +1,17 @@
+[Unit]
+Description=Zero Trace OS VPN Kill-Switch
+After=network.target
+Before=phantom-vpn.service
+DefaultDependencies=no
+ConditionPathExists=/etc/wireguard/wg0.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/phantom-killswitch-enable
+ExecStop=/usr/local/bin/phantom-killswitch-disable
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

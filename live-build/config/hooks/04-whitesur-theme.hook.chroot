@@ -1,0 +1,50 @@
+#!/bin/bash
+set -e
+
+echo "[Phantom] Installing Orchis Dark Purple theme..."
+
+apt-get install -y sassc libxml2-utils libglib2.0-dev-bin git 2>/dev/null || true
+
+mkdir -p /tmp/orchis-build
+cd /tmp/orchis-build
+
+echo "[Phantom] Downloading Orchis GTK theme..."
+git clone --depth=1 https://github.com/vinceliuice/Orchis-theme.git
+cd Orchis-theme
+unset SUDO_USER
+export HOME=/root
+export USER=root
+bash install.sh -t purple -c dark --dest /usr/share/themes 2>/dev/null || true
+cd /tmp/orchis-build
+
+mkdir -p /etc/gtk-3.0/
+cat > /etc/gtk-3.0/settings.ini << 'GTK'
+[Settings]
+gtk-theme-name=Orchis-Purple-Dark
+gtk-icon-theme-name=Papirus-Dark
+gtk-cursor-theme-name=Adwaita
+gtk-font-name=Cantarell Bold 13
+gtk-button-images=true
+gtk-menu-images=true
+gtk-enable-event-sounds=false
+gtk-enable-input-feedback-sounds=false
+GTK
+
+# Fix panel text visibility
+THEME_CSS="/usr/share/themes/Orchis-Purple-Dark/gtk-3.0/gtk.css"
+if [ -f "$THEME_CSS" ]; then
+    cat >> "$THEME_CSS" << 'PANELCSS'
+
+/* Zero Trace OS — white panel text */
+.xfce4-panel,
+.xfce4-panel * {
+    color: #ffffff;
+}
+.xfce4-panel button:hover {
+    color: #00bfff;
+}
+PANELCSS
+fi
+
+rm -rf /tmp/orchis-build
+echo "[Phantom] Hook 04: Orchis Dark Purple + Papirus-Dark icons DONE"

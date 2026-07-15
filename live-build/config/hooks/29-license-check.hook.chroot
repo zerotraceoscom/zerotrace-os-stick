@@ -1,0 +1,20 @@
+#!/bin/bash
+set -e
+echo "[Hook 29] Installing license check system..."
+apt-get install -y --no-install-recommends curl jq python3 python3-tk
+chmod +x /usr/local/bin/phantom-license-check 2>/dev/null || true
+mkdir -p /etc/skel/.config/autostart
+cat > /etc/skel/.config/autostart/phantom-license-check.desktop << 'AUTOEOF'
+[Desktop Entry]
+Type=Application
+Name=Phantom License Check
+Exec=/usr/local/bin/phantom-license-check
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5
+Comment=Verify Zero Trace OS license at login
+AUTOEOF
+systemctl disable phantom-license.service 2>/dev/null || true
+rm -f /etc/systemd/system/phantom-license.service
+echo "[Hook 29] License check installed."

@@ -1,0 +1,12 @@
+[Unit]
+Description=Zero Trace OS USBKill Monitor
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/phantom-usbkill
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

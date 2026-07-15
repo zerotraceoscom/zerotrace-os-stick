@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom System Monitor
+Exec=/usr/local/bin/phantom-start-conky
+Hidden=false
+X-GNOME-Autostart-enabled=true

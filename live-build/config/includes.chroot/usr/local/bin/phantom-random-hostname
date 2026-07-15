@@ -1,0 +1,21 @@
+#!/bin/bash
+# Zero Trace OS — Random hostname generator
+
+ADJECTIVES="silent shadow swift quiet ghost dark phantom hidden secure rapid covert masked veiled stealth nimble hollow amber crimson lunar solar ember arctic silver noble rogue brave stark vivid tidal rigid frost"
+
+NOUNS="falcon hawk eagle raven osprey kite ibis crane heron finch swift lark robin wren dove sparrow thrush starling kestrel merlin"
+
+ADJ_ARRAY=($ADJECTIVES)
+NOUN_ARRAY=($NOUNS)
+
+ADJ=${ADJ_ARRAY[$RANDOM % ${#ADJ_ARRAY[@]}]}
+NOUN=${NOUN_ARRAY[$RANDOM % ${#NOUN_ARRAY[@]}]}
+NUM=$((RANDOM % 9000 + 1000))
+
+NEW_HOSTNAME="${ADJ}-${NOUN}-${NUM}"
+
+hostnamectl set-hostname "$NEW_HOSTNAME"
+
+sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t${NEW_HOSTNAME}/" /etc/hosts
+
+echo "Zero Trace OS: hostname set to ${NEW_HOSTNAME}"

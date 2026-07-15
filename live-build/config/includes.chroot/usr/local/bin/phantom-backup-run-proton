@@ -1,0 +1,24 @@
+#!/bin/bash
+TITLE="Zero Trace OS — Backup"
+RCLONE_CONFIG="/etc/phantom/rclone.conf"
+VAULT_MOUNT="/media/phantom/PhantomVault"
+LOG="/tmp/phantom-backup.log"
+
+[ ! -f "$RCLONE_CONFIG" ] && exit 1
+[ ! -d "$VAULT_MOUNT" ] && exit 1
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG"; }
+log "Starting Proton Drive backup..."
+
+rclone --config "$RCLONE_CONFIG" \
+    sync "$VAULT_MOUNT" "protondrive:PhantomBackup" \
+    --transfers 4 --timeout 60s \
+    --log-file "$LOG" --log-level INFO 2>&1
+
+if [ $? -eq 0 ]; then
+    log "Proton Drive backup complete."
+    zenity --notification --text="Backup to Proton Drive complete." 2>/dev/null &
+else
+    log "Proton Drive backup failed."
+    zenity --notification --text="Backup to Proton Drive failed. Check your connection." 2>/dev/null &
+fi

@@ -1,0 +1,20 @@
+#!/bin/bash
+set -e
+echo "[Hook 12] Configuring Mullvad Browser user.js..."
+
+# In /opt (pentru profilul default din instalare)
+PROFILE_DIR="/opt/mullvad-browser/Browser/TorBrowser/Data/Browser/profile.default"
+mkdir -p "$PROFILE_DIR"
+cat > "$PROFILE_DIR/user.js" << 'USERJS'
+user_pref("browser.startup.homepage", "https://duckduckgo.com");
+user_pref("browser.startup.page", 1);
+user_pref("browser.newtabpage.enabled", false);
+user_pref("browser.newtab.url", "https://duckduckgo.com");
+USERJS
+chown -R 1000:1000 "$PROFILE_DIR"
+
+# În skel (pentru profilul creat la prima pornire în /home/phantom)
+mkdir -p /etc/skel/.mullvad-browser/profile.default
+cp "$PROFILE_DIR/user.js" /etc/skel/.mullvad-browser/profile.default/user.js
+
+echo "[Hook 12] user.js configured."

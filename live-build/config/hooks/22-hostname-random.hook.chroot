@@ -1,0 +1,20 @@
+#!/bin/bash
+set -e
+echo "[Hook 22] Configuring random hostname..."
+chmod +x /usr/local/bin/phantom-random-hostname 2>/dev/null || true
+cat > /etc/systemd/system/phantom-random-hostname.service << 'EOF'
+[Unit]
+Description=Zero Trace OS Random Hostname
+After=local-fs.target
+Before=network.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/phantom-random-hostname
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable phantom-random-hostname.service
+echo "[Hook 22] Random hostname configured."

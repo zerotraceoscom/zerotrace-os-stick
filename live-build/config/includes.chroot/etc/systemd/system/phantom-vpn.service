@@ -1,0 +1,15 @@
+[Unit]
+Description=Zero Trace OS WireGuard VPN
+After=network.target
+ConditionPathExists=/etc/wireguard/wg0.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/phantom-vpn-connect
+ExecStop=/usr/local/bin/phantom-vpn-disconnect
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+echo "[Hook 37] Disabling Thunar automount..."
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/thunar-volman.xml << 'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="thunar-volman" version="1.0">
+  <property name="automount-drives" type="bool" value="false"/>
+  <property name="automount-media" type="bool" value="false"/>
+  <property name="autoopen-folder" type="bool" value="false"/>
+  <property name="autorun-removable" type="bool" value="false"/>
+  <property name="autobrowse" type="bool" value="false"/>
+</channel>
+EOF
+echo "[Hook 37] Automount disabled."

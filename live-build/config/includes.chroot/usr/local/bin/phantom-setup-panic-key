@@ -1,0 +1,14 @@
+#!/bin/bash
+# Set Super+Delete as panic button in XFCE keyboard shortcuts
+sleep 10
+
+# Force set shortcut via xfconf-query
+xfconf-query -c xfce4-keyboard-shortcuts \
+    -p "/commands/custom/<Super>Delete" \
+    -n -t string \
+    -s "sudo /usr/local/bin/phantom-panic" 2>/dev/null || \
+xfconf-query -c xfce4-keyboard-shortcuts \
+    -p "/commands/custom/<Super>Delete" \
+    -s "sudo /usr/local/bin/phantom-panic" 2>/dev/null || true
+
+echo "Panic button configured: Super+Delete = sudo phantom-panic"

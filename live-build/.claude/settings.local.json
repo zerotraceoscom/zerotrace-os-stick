@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod +x ~/phantom-os-v3/live-build/auto/config)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/04-whitesur-theme.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/09-autologin.hook.chroot ~/phantom-os-v3/live-build/config/hooks/09b-serial-generate.hook.chroot ~/phantom-os-v3/live-build/config/hooks/09c-bluetooth.hook.chroot ~/phantom-os-v3/live-build/config/hooks/14-prelogin-setup.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/01-touchpad.hook.chroot ~/phantom-os-v3/live-build/config/hooks/02-plymouth.hook.chroot ~/phantom-os-v3/live-build/config/hooks/03-disable-avahi.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/05-xfce-settings.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/05c-force-settings.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/18-wireguard-vpn.hook.chroot ~/phantom-os-v3/live-build/config/hooks/19-vpn-wizard.hook.chroot ~/phantom-os-v3/live-build/config/hooks/20-vpn-killswitch.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/21-mac-random.hook.chroot ~/phantom-os-v3/live-build/config/hooks/22-hostname-random.hook.chroot ~/phantom-os-v3/live-build/config/hooks/23-disable-swap.hook.chroot ~/phantom-os-v3/live-build/config/hooks/24-apparmor.hook.chroot ~/phantom-os-v3/live-build/config/hooks/25-disable-ipv6.hook.chroot ~/phantom-os-v3/live-build/config/hooks/26-disable-lock.hook.chroot ~/phantom-os-v3/live-build/config/hooks/27-branding.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/28-backup-wizard.hook.chroot ~/phantom-os-v3/live-build/config/hooks/29-license-check.hook.chroot ~/phantom-os-v3/live-build/config/hooks/30-luks-wizard.hook.chroot ~/phantom-os-v3/live-build/config/hooks/31-conky-picom.hook.chroot ~/phantom-os-v3/live-build/config/hooks/32-apps-extra.hook.chroot ~/phantom-os-v3/live-build/config/hooks/33-mullvad-browser.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/34-firejail.hook.chroot ~/phantom-os-v3/live-build/config/hooks/35-usbkill.hook.chroot ~/phantom-os-v3/live-build/config/hooks/36-panic-button.hook.chroot ~/phantom-os-v3/live-build/config/hooks/37-disable-automount.hook.chroot ~/phantom-os-v3/live-build/config/hooks/38-auto-backup.hook.chroot ~/phantom-os-v3/live-build/config/hooks/39-integrity-check.hook.chroot ~/phantom-os-v3/live-build/config/hooks/99-cleanup.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/11-mullvad-browser.hook.chroot ~/phantom-os-v3/live-build/config/hooks/12-mullvad-userjs.hook.chroot ~/phantom-os-v3/live-build/config/hooks/13-mullvad-autostart.hook.chroot ~/phantom-os-v3/live-build/config/hooks/15-mac-random.hook.chroot ~/phantom-os-v3/live-build/config/hooks/16-plank-dock.hook.chroot ~/phantom-os-v3/live-build/config/hooks/17-onlyoffice.hook.chroot)",
+      "Bash(chmod +x ~/phantom-os-v3/live-build/config/hooks/999-vmlinuz-symlink.hook.binary)"
+    ]
+  }
+}

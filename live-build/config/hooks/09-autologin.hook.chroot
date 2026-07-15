@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+echo "[Hook 09] Setting up autologin..."
+useradd -m -s /bin/bash phantom 2>/dev/null || true
+echo "phantom ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/phantom
+chmod 440 /etc/sudoers.d/phantom
+chmod 750 /etc/sudoers.d
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/50-phantom-autologin.conf << 'EOF'
+[Seat:*]
+autologin-user=phantom
+autologin-user-timeout=0
+user-session=xfce
+EOF
+echo "[Hook 09] Autologin configured."

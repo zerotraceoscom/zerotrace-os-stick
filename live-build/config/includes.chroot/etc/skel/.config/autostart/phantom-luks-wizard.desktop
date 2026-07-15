@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom Encrypted Storage
+Exec=bash -c "sleep 120 && sudo /usr/local/bin/phantom-luks-wizard"
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+Comment=Unlock or create encrypted storage

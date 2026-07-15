@@ -1,0 +1,46 @@
+#!/bin/bash
+set -e
+echo "[Hook 16] Configuring Plank dock..."
+apt-get install -y plank 2>/dev/null || true
+mkdir -p /etc/skel/.config/plank/dock1/launchers
+
+cat > /etc/skel/.config/plank/dock1/launchers/mullvad-browser.dockitem << 'EOF'
+[PlankDockItemPreferences]
+Launcher=file:///usr/share/applications/mullvad-browser.desktop
+EOF
+
+cat > /etc/skel/.config/plank/dock1/launchers/librewolf.dockitem << 'EOF'
+[PlankDockItemPreferences]
+Launcher=file:///usr/share/applications/librewolf.desktop
+EOF
+
+cat > /etc/skel/.config/plank/dock1/launchers/thunar.dockitem << 'EOF'
+[PlankDockItemPreferences]
+Launcher=file:///usr/share/applications/thunar.desktop
+EOF
+
+cat > /etc/skel/.config/plank/dock1/launchers/xfce4-terminal.dockitem << 'EOF'
+[PlankDockItemPreferences]
+Launcher=file:///usr/share/applications/xfce4-terminal.desktop
+EOF
+
+cat > /etc/skel/.config/plank/dock1/launchers/thunderbird.dockitem << 'EOF'
+[PlankDockItemPreferences]
+Launcher=file:///usr/share/applications/thunderbird.desktop
+EOF
+
+cat > /etc/skel/.config/plank/dock1/launchers/xfce4-settings-manager.dockitem << 'EOF'
+[PlankDockItemPreferences]
+Launcher=file:///usr/share/applications/xfce4-settings-manager.desktop
+EOF
+
+cat > /etc/xdg/autostart/plank.desktop << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=Plank
+Exec=plank
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+echo "[Hook 16] Plank dock configured."

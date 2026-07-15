@@ -1,0 +1,362 @@
+#!/bin/bash
+# Zero Trace OS — License verification via Cloudflare R2
+
+TITLE="Zero Trace OS — License"
+R2_PUBLIC="https://pub-9e89c30438e0462baf1a71fba02602a9.r2.dev"
+LICENSE_FILE="/etc/phantom/license.key"
+LOG="/tmp/phantom-license.log"
+SESSION_FLAG="/tmp/phantom-license-checked"
+CONTACT_EMAIL="license@zerotraceos.com"
+
+# Run only once per boot
+if [ -f "$SESSION_FLAG" ]; then
+    exit 0
+fi
+touch "$SESSION_FLAG"
+
+mkdir -p /etc/phantom
+touch "$LOG"
+
+log() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG"
+}
+
+# ── Ask user to input serial (tkinter dark UI) ──────────────────────────────
+ask_serial_input() {
+    python3 - "$CONTACT_EMAIL" << 'PYEOF'
+import sys
+import tkinter as tk
+
+email = sys.argv[1]
+result = {"serial": ""}
+
+root = tk.Tk()
+root.title("Zero Trace OS — Enter Serial")
+root.configure(bg="#0d1117")
+root.resizable(False, False)
+
+w, h = 560, 380
+sw = root.winfo_screenwidth()
+sh = root.winfo_screenheight()
+x = (sw - w) // 2
+y = (sh - h) // 2
+root.geometry(f"{w}x{h}+{x}+{y}")
+root.lift()
+root.attributes("-topmost", True)
+root.protocol("WM_DELETE_WINDOW", lambda: None)
+root.attributes("-topmost", True)
+root.geometry(f"{root.winfo_screenwidth()}x{root.winfo_screenheight()}+0+0")
+
+tk.Label(root, text="Zero Trace OS", font=("Arial", 16, "bold"),
+         bg="#0d1117", fg="#ffffff").pack(pady=(28, 4))
+
+tk.Label(root, text="Welcome! Please enter your license serial key:",
+         font=("Arial", 11), bg="#0d1117", fg="#cccccc").pack(pady=(8, 4))
+
+tk.Label(root, text="Format: PHNT-XXXX-XXXX-XXXX",
+         font=("Arial", 9), bg="#0d1117", fg="#888888").pack()
+
+entry_var = tk.StringVar()
+entry = tk.Entry(root, textvariable=entry_var, font=("Arial", 16, "bold"),
+                 bg="#1a1a2e", fg="#00bfff", insertbackground="#00bfff",
+                 justify="center", width=24, relief="flat",
+                 highlightthickness=2, highlightcolor="#00bfff",
+                 highlightbackground="#333333")
+entry.pack(pady=(16, 8))
+entry.focus_set()
+
+error_var = tk.StringVar(value="")
+error_label = tk.Label(root, textvariable=error_var,
+                       font=("Arial", 9), bg="#0d1117", fg="#ff4444")
+error_label.pack()
+
+tk.Label(root, text="If you don't have a serial, contact:",
+         font=("Arial", 9), bg="#0d1117", fg="#888888").pack(pady=(12, 2))
+
+tk.Label(root, text=email, font=("Arial", 10, "bold"),
+         bg="#0d1117", fg="#ffffff").pack()
+
+def submit():
+    serial = entry_var.get().strip().upper()
+    if len(serial) < 10:
+        error_var.set("Serial too short. Please check and try again.")
+        return
+    print(serial)
+    root.destroy()
+
+def on_enter(event):
+    submit()
+
+entry.bind("<Return>", on_enter)
+
+btn = tk.Button(root, text="Activate", font=("Arial", 11, "bold"),
+                bg="#00bfff", fg="#000000", relief="flat",
+                padx=30, pady=8, command=submit)
+btn.pack(pady=(16, 0))
+
+root.mainloop()
+PYEOF
+}
+
+# ── Show serial info window ──────────────────────────────────────────────────
+show_serial_window() {
+    local SERIAL="$1"
+    python3 - "$SERIAL" "$CONTACT_EMAIL" << 'PYEOF'
+import sys
+import tkinter as tk
+
+serial = sys.argv[1]
+email = sys.argv[2]
+
+root = tk.Tk()
+root.title("Zero Trace OS — Activation")
+root.configure(bg="#0d1117")
+root.resizable(False, False)
+
+w, h = 560, 320
+root.update_idletasks()
+sw = root.winfo_screenwidth()
+sh = root.winfo_screenheight()
+x = (sw - w) // 2
+y = (sh - h) // 2
+root.geometry(f"{w}x{h}+{x}+{y}")
+root.lift()
+root.attributes("-topmost", True)
+root.protocol("WM_DELETE_WINDOW", lambda: None)
+
+tk.Label(root, text="Zero Trace OS", font=("Arial", 14, "bold"),
+         bg="#0d1117", fg="#ffffff").pack(pady=(28, 4))
+
+tk.Label(root, text="Your serial number is:",
+         font=("Arial", 11), bg="#0d1117", fg="#cccccc").pack()
+
+tk.Label(root, text=serial, font=("Arial", 16, "bold"),
+         bg="#0d1117", fg="#00bfff").pack(pady=(10, 8))
+
+tk.Label(root, text="Verifying license...",
+         font=("Arial", 10), bg="#0d1117", fg="#cccccc",
+         justify="center").pack()
+
+tk.Label(root, text=email, font=("Arial", 10, "bold"),
+         bg="#0d1117", fg="#ffffff").pack(pady=(6, 18))
+
+btn = tk.Button(root, text="OK", font=("Arial", 11, "bold"),
+                bg="#00bfff", fg="#000000", relief="flat",
+                padx=30, pady=8,
+                command=root.destroy)
+btn.pack()
+
+root.mainloop()
+PYEOF
+}
+
+# ── Show blocking window with countdown ──────────────────────────────────────
+show_block_window() {
+    local SERIAL="$1"
+    local REASON="$2"
+    python3 - "$SERIAL" "$CONTACT_EMAIL" "$REASON" << 'PYEOF'
+import sys
+import tkinter as tk
+
+serial = sys.argv[1]
+email = sys.argv[2]
+reason = sys.argv[3]
+
+root = tk.Tk()
+root.title("Zero Trace OS — Not Activated")
+root.configure(bg="#0d1117")
+root.resizable(False, False)
+
+w, h = 580, 360
+root.update_idletasks()
+sw = root.winfo_screenwidth()
+sh = root.winfo_screenheight()
+x = (sw - w) // 2
+y = (sh - h) // 2
+root.geometry(f"{w}x{h}+{x}+{y}")
+root.lift()
+root.attributes("-topmost", True)
+root.protocol("WM_DELETE_WINDOW", lambda: None)
+
+tk.Label(root, text="⚠  Zero Trace OS — Not Activated",
+         font=("Arial", 14, "bold"),
+         bg="#0d1117", fg="#ff4444").pack(pady=(28, 8))
+
+tk.Label(root, text=reason,
+         font=("Arial", 10), bg="#0d1117", fg="#cccccc",
+         justify="center").pack()
+
+tk.Label(root, text="Your serial number:",
+         font=("Arial", 10), bg="#0d1117", fg="#cccccc").pack(pady=(14, 2))
+
+tk.Label(root, text=serial, font=("Arial", 15, "bold"),
+         bg="#0d1117", fg="#00bfff").pack()
+
+tk.Label(root, text="Please contact your administrator:",
+         font=("Arial", 10), bg="#0d1117", fg="#cccccc").pack(pady=(10, 2))
+
+tk.Label(root, text=email, font=("Arial", 10, "bold"),
+         bg="#0d1117", fg="#ffffff").pack()
+
+countdown_var = tk.StringVar(value="System will restart in 30 seconds...")
+countdown_label = tk.Label(root, textvariable=countdown_var,
+                           font=("Arial", 10), bg="#0d1117", fg="#ff4444")
+countdown_label.pack(pady=(16, 0))
+
+seconds = [30]
+
+def tick():
+    seconds[0] -= 1
+    countdown_var.set(f"System will restart in {seconds[0]} seconds...")
+    if seconds[0] <= 0:
+        root.destroy()
+    else:
+        root.after(1000, tick)
+
+root.after(1000, tick)
+root.mainloop()
+PYEOF
+}
+
+# ── Demo mode check ──────────────────────────────────────────────────────────
+if [ -f "/etc/phantom/demo-expiry" ]; then
+    DEMO_EXPIRY=$(cat /etc/phantom/demo-expiry | tr -d '[:space:]')
+    TODAY=$(date +%Y-%m-%d)
+    if [[ "$TODAY" > "$DEMO_EXPIRY" ]] || [[ "$TODAY" == "$DEMO_EXPIRY" ]]; then
+        log "Demo expired: $DEMO_EXPIRY"
+        SERIAL=$(cat "$LICENSE_FILE" 2>/dev/null | tr -d '[:space:]')
+        [ -z "$SERIAL" ] && SERIAL="DEMO"
+        show_block_window "$SERIAL" "Demo period has expired. Please purchase a license."
+        log "Rebooting system."
+        sudo reboot
+        exit 0
+    else
+        log "Demo valid until: $DEMO_EXPIRY"
+        exit 0
+    fi
+fi
+
+# ── Read stored serial ────────────────────────────────────────────────────────
+SERIAL=""
+if [ -f "$LICENSE_FILE" ]; then
+    SERIAL=$(cat "$LICENSE_FILE" | tr -d '[:space:]')
+fi
+
+# ── No serial found — ask user to input ──────────────────────────────────────
+if [ -z "$SERIAL" ]; then
+    log "No serial found — requesting from user."
+    SERIAL=$(ask_serial_input)
+    SERIAL=$(echo "$SERIAL" | tr -d '[:space:]' | tr '[:lower:]' '[:upper:]')
+
+    if [ -z "$SERIAL" ] || [ ${#SERIAL} -lt 10 ]; then
+        log "No valid serial entered — blocking."
+        show_block_window "NO-SERIAL" "No serial key entered.\nPlease restart and enter your license key."
+        sudo reboot
+        exit 0
+    fi
+
+    # Save serial to EFI partition (persists across reboots)
+    log "Saving serial to EFI: $SERIAL"
+    sudo /usr/local/bin/phantom-serial-save "$SERIAL"
+fi
+
+log "Serial: $SERIAL"
+
+# ── Show serial window to user ────────────────────────────────────────────────
+show_serial_window "$SERIAL" &
+SERIAL_WIN_PID=$!
+
+# ── Verify license against R2 ────────────────────────────────────────────────
+MAX_WAIT=600
+CHECK_INTERVAL=120
+ELAPSED=0
+LICENSE_VALID=0
+
+log "Starting license verification loop (max ${MAX_WAIT}s)..."
+
+while [ $ELAPSED -lt $MAX_WAIT ]; do
+    sleep $CHECK_INTERVAL
+    ELAPSED=$(( ELAPSED + CHECK_INTERVAL ))
+
+    if ! curl -s --max-time 5 "https://1.1.1.1" > /dev/null 2>&1; then
+        log "No network at ${ELAPSED}s — skipping check."
+        continue
+    fi
+
+    log "Network available at ${ELAPSED}s — checking license..."
+
+    LICENSE_URL="${R2_PUBLIC}/licenses/${SERIAL}.json"
+
+    HTTP_RESPONSE=$(curl -s \
+        -o /tmp/phantom-license-response.json \
+        -w "%{http_code}" \
+        --max-time 15 \
+        --retry 2 \
+        "$LICENSE_URL" 2>/dev/null)
+
+    log "R2 HTTP response: $HTTP_RESPONSE"
+
+    if [ "$HTTP_RESPONSE" = "403" ] || [ "$HTTP_RESPONSE" = "404" ]; then
+        log "Serial not found in R2."
+        continue
+    fi
+
+    if [ "$HTTP_RESPONSE" = "200" ] && [ -f /tmp/phantom-license-response.json ]; then
+        STATUS=$(jq -r '.status // "unknown"' /tmp/phantom-license-response.json 2>/dev/null)
+        EXPIRES=$(jq -r '.expires // "never"' /tmp/phantom-license-response.json 2>/dev/null)
+        CLIENT=$(jq -r '.client_name // "Client"' /tmp/phantom-license-response.json 2>/dev/null)
+
+        log "Status: $STATUS, Expires: $EXPIRES, Client: $CLIENT"
+
+        if [ "$STATUS" = "active" ]; then
+            if [ "$EXPIRES" != "never" ] && [ "$EXPIRES" != "unknown" ]; then
+                EXPIRES_TS=$(date -d "$EXPIRES" +%s 2>/dev/null || echo "0")
+                NOW_TS=$(date +%s)
+                if [ "$EXPIRES_TS" -lt "$NOW_TS" ] && [ "$EXPIRES_TS" -ne 0 ]; then
+                    log "License expired on $EXPIRES."
+                    continue
+                fi
+            fi
+            log "License VALID for $CLIENT."
+            LICENSE_VALID=1
+            break
+        else
+            log "License status: $STATUS — not active."
+        fi
+    fi
+
+    rm -f /tmp/phantom-license-response.json
+done
+
+# ── Close serial window ──────────────────────────────────────────────────────
+kill $SERIAL_WIN_PID 2>/dev/null || true
+wait $SERIAL_WIN_PID 2>/dev/null || true
+
+# ── Result ────────────────────────────────────────────────────────────────────
+if [ $LICENSE_VALID -eq 1 ]; then
+    log "Boot permitted — license valid."
+    rm -f /tmp/phantom-license-response.json
+    exit 0
+fi
+
+REASON="Zero Trace OS is not activated.\nPlease contact your administrator."
+
+if [ -f /tmp/phantom-license-response.json ]; then
+    STATUS=$(jq -r '.status // "unknown"' /tmp/phantom-license-response.json 2>/dev/null)
+    if [ "$STATUS" = "suspended" ]; then
+        REASON="Your license has been suspended.\nPlease contact your administrator."
+    elif [ "$STATUS" = "revoked" ]; then
+        REASON="Your license has been revoked.\nPlease contact your administrator."
+    fi
+fi
+
+# Check if we ever had network during the wait
+if ! curl -s --max-time 5 "https://1.1.1.1" > /dev/null 2>&1; then
+    log "No network available — permitting boot in offline mode."
+    exit 0
+fi
+log "License not valid after ${MAX_WAIT}s — blocking."
+show_block_window "$SERIAL" "$REASON"
+
+log "Rebooting system."
+sudo reboot

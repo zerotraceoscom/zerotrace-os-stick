@@ -1,0 +1,53 @@
+#!/bin/bash
+set -e
+echo "[Hook 35] Configuring USBKill..."
+
+cat > /usr/local/bin/phantom-usbkill << 'EOF'
+#!/bin/bash
+LOGFILE="/tmp/phantom-usbkill.log"
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$LOGFILE"; }
+sleep 10
+echo 1 > /proc/sys/kernel/sysrq 2>/dev/null || true
+BOOT_PART=""
+if [ -d /run/live/medium ]; then
+    BOOT_PART=$(df /run/live/medium 2>/dev/null | tail -1 | awk '{print $1}')
+fi
+if [ -z "$BOOT_PART" ]; then log "ERROR: Cannot detect boot partition"; exit 0; fi
+BOOT_DISK=$(lsblk -no PKNAME "$BOOT_PART" 2>/dev/null | head -1)
+if [ -z "$BOOT_DISK" ]; then
+    BOOT_DISK=$(echo "$BOOT_PART" | sed 's|/dev/||;s/[0-9]*$//')
+fi
+USB_PORT=$(readlink -f /sys/block/${BOOT_DISK}/device 2>/dev/null | sed 's|.*usb[0-9]*/||' | cut -d/ -f1)
+if [ -z "$USB_PORT" ]; then log "ERROR: Cannot determine USB port"; exit 0; fi
+USB_PATH="/sys/bus/usb/devices/${USB_PORT}"
+if [ ! -d "$USB_PATH" ]; then log "ERROR: USB path not found"; exit 0; fi
+log "Boot device: /dev/$BOOT_DISK (USB port: $USB_PORT)"
+log "USBKill monitor started"
+while true; do
+    sleep 2
+    if [ ! -d "$USB_PATH" ]; then
+        log "ALERT: USB removed — shutdown"
+        echo o > /proc/sysrq-trigger 2>/dev/null
+        sleep 2
+        /sbin/poweroff -f -f 2>/dev/null
+    fi
+done
+EOF
+chmod +x /usr/local/bin/phantom-usbkill
+
+cat > /etc/systemd/system/phantom-usbkill.service << 'EOF'
+[Unit]
+Description=Zero Trace OS USBKill Monitor
+After=multi-user.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/phantom-usbkill
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable phantom-usbkill.service
+echo "[Hook 35] USBKill configured."

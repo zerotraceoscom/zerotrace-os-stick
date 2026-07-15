@@ -1,0 +1,22 @@
+#!/bin/bash
+TITLE="Zero Trace OS — Encrypted Storage"
+MAPPER_NAME="phantom_vault"
+MOUNT_POINT="/media/phantom/PhantomVault"
+
+if [ ! -b "/dev/mapper/$MAPPER_NAME" ]; then
+    zenity --info --title="$TITLE" \
+        --text="No encrypted storage is currently mounted." --width=360 2>/dev/null
+    exit 0
+fi
+
+umount "$MOUNT_POINT" 2>/dev/null
+cryptsetup luksClose "$MAPPER_NAME" 2>/dev/null
+# Detach any phantom loop devices
+for loop in /dev/loop*; do
+    if losetup "$loop" 2>/dev/null | grep -q "/dev/sda"; then
+        losetup -d "$loop" 2>/dev/null
+    fi
+done
+
+zenity --info --title="$TITLE" \
+    --text="Encrypted storage unmounted safely." --width=360 2>/dev/null

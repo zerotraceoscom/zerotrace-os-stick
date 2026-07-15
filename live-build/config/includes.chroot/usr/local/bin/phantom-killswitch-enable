@@ -1,0 +1,50 @@
+#!/bin/bash
+set -e
+
+WG_CONF="/etc/wireguard/wg0.conf"
+
+if [ ! -f "$WG_CONF" ]; then
+    echo "[killswitch] No VPN configured — rules not applied."
+    exit 0
+fi
+
+# Read WireGuard server endpoint from wg0.conf
+SERVER_ENDPOINT=$(grep -i "^Endpoint" "$WG_CONF" | awk '{print $3}' | head -1)
+SERVER_IP=$(echo "$SERVER_ENDPOINT" | cut -d: -f1)
+SERVER_PORT=$(echo "$SERVER_ENDPOINT" | cut -d: -f2)
+
+if [ -z "$SERVER_IP" ] || [ -z "$SERVER_PORT" ]; then
+    echo "[killswitch] ERROR: Cannot read Endpoint from $WG_CONF"
+    exit 1
+fi
+
+# Create/flush PHANTOM_KS chain
+iptables -N PHANTOM_KS 2>/dev/null || iptables -F PHANTOM_KS
+
+# Rule 1: Allow loopback
+iptables -A PHANTOM_KS -o lo -j ACCEPT
+
+# Rule 2: Allow DHCP (needed to get network address)
+iptables -A PHANTOM_KS -p udp --dport 67 -j ACCEPT
+
+# Rule 3: Allow WireGuard UDP to server (needed for VPN to connect/reconnect)
+iptables -A PHANTOM_KS -d "$SERVER_IP" -p udp --dport "$SERVER_PORT" -j ACCEPT
+
+# Rule 4: Allow all traffic through wg0 (the VPN tunnel)
+iptables -A PHANTOM_KS -o wg0 -j ACCEPT
+
+# Rule 5: Allow established/related connections
+iptables -A PHANTOM_KS -m conntrack --ctstate ESTABLISHED,RELATED -j ACCEPT
+
+# Rule 6: Block everything else
+iptables -A PHANTOM_KS -j DROP
+
+# Attach chain to OUTPUT (remove first to avoid duplicates)
+iptables -D OUTPUT -j PHANTOM_KS 2>/dev/null || true
+iptables -I OUTPUT 1 -j PHANTOM_KS
+
+# IPv6: block all outgoing (Mullvad VPN uses IPv4 only)
+ip6tables -D OUTPUT -j DROP 2>/dev/null || true
+ip6tables -I OUTPUT 1 -j DROP
+
+echo "[killswitch] Enabled. Server: $SERVER_IP:$SERVER_PORT"

@@ -1,0 +1,21 @@
+#!/bin/bash
+WG_CONF="/etc/wireguard/wg0.conf"
+
+if [ ! -f "$WG_CONF" ]; then
+    echo "VPN not configured. Run phantom-vpn-setup first."
+    exit 1
+fi
+
+if wg show wg0 &>/dev/null; then
+    echo "VPN already connected."
+    exit 0
+fi
+
+if wg-quick up wg0; then
+    echo "connected" > /var/lib/phantom-vpn/state
+    echo "VPN connected."
+    /usr/local/bin/phantom-killswitch-enable 2>/dev/null || true
+else
+    echo "ERROR: Failed to connect VPN."
+    exit 1
+fi

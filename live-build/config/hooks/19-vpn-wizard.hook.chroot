@@ -1,0 +1,19 @@
+#!/bin/bash
+set -e
+echo "[Zero Trace OS] 19: Setting up VPN wizard..."
+apt-get install -y --no-install-recommends zenity
+chmod +x /usr/local/bin/phantom-vpn-wizard 2>/dev/null || true
+
+cat > /usr/share/applications/phantom-vpn-wizard.desktop << 'ENDOFAPP'
+[Desktop Entry]
+Type=Application
+Name=Mullvad VPN Setup
+Comment=Configure or reconfigure Mullvad VPN protection
+Exec=/usr/local/bin/phantom-vpn-wizard --force
+Icon=network-vpn
+Categories=Network;Settings;
+Terminal=false
+NoDisplay=false
+ENDOFAPP
+
+echo "[Zero Trace OS] 19: VPN wizard setup complete."

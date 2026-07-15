@@ -1,0 +1,7 @@
+#!/bin/bash
+if wg show wg0 &>/dev/null; then
+    wg-quick down wg0 && echo "VPN disconnected."
+else
+    echo "VPN not active."
+fi
+rm -f /var/lib/phantom-vpn/state

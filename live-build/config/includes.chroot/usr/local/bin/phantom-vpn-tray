@@ -1,0 +1,49 @@
+#!/bin/bash
+# Zero Trace OS — VPN tray icon persistent
+export DISPLAY=:0
+export DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/1000/bus"
+
+PIPE="/tmp/phantom-vpn-tray-$$"
+mkfifo "$PIPE"
+exec 3<> "$PIPE"
+rm "$PIPE"
+
+trap "echo quit >&3" EXIT INT TERM
+
+get_status() {
+    ip link show wg0 &>/dev/null 2>&1 && echo "ON" || echo "OFF"
+}
+
+STATUS=$(get_status)
+if [ "$STATUS" = "ON" ]; then
+    ICON="network-vpn"
+    TOOLTIP="VPN Active"
+    MENU="Disconnect VPN!sudo /usr/local/bin/phantom-vpn-disconnect|Quit!quit"
+else
+    ICON="network-vpn-disconnected"
+    TOOLTIP="VPN Inactive"
+    MENU="Connect VPN!sudo /usr/local/bin/phantom-vpn-connect|Quit!quit"
+fi
+
+yad --notification \
+    --listen \
+    --image="$ICON" \
+    --text="$TOOLTIP" \
+    --menu="$MENU" \
+    --no-middle \
+    <&3 &
+YAD_PID=$!
+
+while kill -0 $YAD_PID 2>/dev/null; do
+    sleep 5
+    STATUS=$(get_status)
+    if [ "$STATUS" = "ON" ]; then
+        echo "icon:network-vpn" >&3
+        echo "tooltip:VPN Active — 95% privacy" >&3
+        echo "menu:Disconnect VPN!sudo /usr/local/bin/phantom-vpn-disconnect|Quit!quit" >&3
+    else
+        echo "icon:network-vpn-disconnected" >&3
+        echo "tooltip:VPN Inactive — 40% privacy" >&3
+        echo "menu:Connect VPN!sudo /usr/local/bin/phantom-vpn-connect|Quit!quit" >&3
+    fi
+done

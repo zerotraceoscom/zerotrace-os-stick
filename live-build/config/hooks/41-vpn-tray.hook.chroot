@@ -1,0 +1,36 @@
+#!/bin/bash
+set -e
+echo "[Hook 41] Setting up VPN tray icon..."
+
+# Install yad
+apt-get install -y --no-install-recommends yad
+
+# Set permissions
+chmod +x /usr/local/bin/phantom-vpn-tray 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-vpn-toggle 2>/dev/null || true
+
+# Add to skel autostart
+mkdir -p /etc/skel/.config/autostart
+
+# Also add to global XDG autostart so it runs regardless of user config
+mkdir -p /etc/xdg/autostart
+cat > /etc/xdg/autostart/phantom-vpn-tray.desktop << 'XDGEOF'
+[Desktop Entry]
+Type=Application
+Name=Zero Trace VPN Tray
+Exec=bash -c 'sleep 15 && /usr/local/bin/phantom-vpn-tray'
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+XDGEOF
+cat > /etc/skel/.config/autostart/phantom-vpn-tray.desktop << 'EOF'
+[Desktop Entry]
+Type=Application
+Name=Zero Trace VPN Tray
+Exec=bash -c 'sleep 10 && /usr/local/bin/phantom-vpn-tray'
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+EOF
+
+echo "[Hook 41] VPN tray icon configured."

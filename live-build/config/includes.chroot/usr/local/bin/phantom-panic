@@ -1,0 +1,12 @@
+#!/bin/bash
+# Zero Trace OS Panic Button — immediate RAM wipe and shutdown
+
+# Drop all caches (RAM wipe as much as possible from userspace)
+sync
+echo 3 > /proc/sys/vm/drop_caches 2>/dev/null || true
+
+# Kill all user processes immediately
+pkill -9 -u phantom 2>/dev/null || true
+
+# Force immediate poweroff
+/sbin/poweroff -f

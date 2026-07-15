@@ -1,0 +1,27 @@
+#!/bin/bash
+set -e
+echo "[Hook 02] Configuring Plymouth..."
+apt-get install -y plymouth plymouth-themes 2>/dev/null || true
+mkdir -p /usr/share/plymouth/themes/phantom-os
+cat > /usr/share/plymouth/themes/phantom-os/phantom-os.plymouth << 'EOF'
+[Plymouth Theme]
+Name=Zero Trace OS
+Description=Zero Trace OS boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/phantom-os
+ScriptFile=/usr/share/plymouth/themes/phantom-os/phantom-os.script
+EOF
+cat > /usr/share/plymouth/themes/phantom-os/phantom-os.script << 'EOF'
+wallpaper_image = Image("wallpaper.png");
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+scaled = wallpaper_image.Scale(screen_width, screen_height);
+sprite = Sprite(scaled);
+sprite.SetPosition(0, 0, -100);
+EOF
+cp /usr/share/phantom-os/wallpaper.png /usr/share/plymouth/themes/phantom-os/ 2>/dev/null || true
+plymouth-set-default-theme phantom-os 2>/dev/null || true
+update-initramfs -u 2>/dev/null || true
+echo "[Hook 02] Plymouth configured."

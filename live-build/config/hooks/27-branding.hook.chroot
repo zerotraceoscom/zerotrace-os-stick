@@ -1,0 +1,15 @@
+#!/bin/bash
+set -e
+echo "[Hook 27] Applying Zero Trace OS branding..."
+cat > /etc/os-release << 'EOF'
+NAME="Zero Trace OS"
+VERSION="3.0"
+ID=phantom
+PRETTY_NAME="Zero Trace OS 3.0"
+HOME_URL="https://zerotraceos.com"
+EOF
+echo "Zero Trace OS" > /etc/hostname
+cat > /etc/issue << 'EOF'
+Zero Trace OS 3.0
+EOF
+echo "[Hook 27] Branding applied."

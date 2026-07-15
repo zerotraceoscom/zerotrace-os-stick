@@ -1,0 +1,7 @@
+#!/bin/bash
+sleep 3
+PANEL_XML="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+if [ -f "$PANEL_XML" ]; then
+    sed -i 's/name="size" type="[^"]*" value="[^"]*"/name="size" type="int" value="34"/g' "$PANEL_XML"
+    xfce4-panel --restart 2>/dev/null &
+fi

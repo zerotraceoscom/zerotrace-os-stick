@@ -1,0 +1,29 @@
+#!/bin/bash
+set -e
+echo "[Zero Trace OS] 20: Setting up VPN kill-switch..."
+apt-get install -y --no-install-recommends iptables
+chmod +x /usr/local/bin/phantom-killswitch-enable 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-killswitch-disable 2>/dev/null || true
+
+cat > /etc/systemd/system/phantom-killswitch.service << 'SVCEOF'
+[Unit]
+Description=Zero Trace OS VPN Kill-Switch
+After=network.target
+Before=phantom-vpn.service
+DefaultDependencies=no
+ConditionPathExists=/etc/wireguard/wg0.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/phantom-killswitch-enable
+ExecStop=/usr/local/bin/phantom-killswitch-disable
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+SVCEOF
+
+systemctl enable phantom-killswitch.service
+echo "[Zero Trace OS] 20: VPN kill-switch setup complete."

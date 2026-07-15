@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=About Zero Trace OS
+Comment=Information about Zero Trace OS
+Exec=zenity --info --title="About Zero Trace OS" --width=420 --text="<big><b>Zero Trace OS v3</b></big>\n\nPrivacy-first live operating system\nfor legal professionals and privacy advocates.\n\n<b>Version:</b> 3.0 (June 2026)\n<b>Base:</b> Debian 13 Trixie\n<b>Browser:</b> Mullvad Browser\n<b>VPN:</b> Mullvad WireGuard\n<b>Encryption:</b> LUKS2 AES-256\n\n<b>Support:</b> license@zerotraceos.com\n\n<small>© 2026 Zero Trace OS. All rights reserved.\nOpen source components licensed under their respective licenses.</small>"
+Icon=system-help
+Categories=System;
+Terminal=false
+NoDisplay=false

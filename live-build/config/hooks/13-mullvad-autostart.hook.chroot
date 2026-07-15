@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "[Hook 13] Skipped - handled by hook 11."

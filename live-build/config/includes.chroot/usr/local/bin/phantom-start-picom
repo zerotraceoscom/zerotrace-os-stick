@@ -1,0 +1,7 @@
+#!/bin/bash
+pkill -x picom 2>/dev/null || true
+sleep 1
+# Disable XFCE built-in compositor (conflicts with picom)
+xfconf-query -c xfwm4 -p /general/use_compositing -s false 2>/dev/null || true
+sleep 1
+picom --config "$HOME/.config/picom/picom.conf" -b &

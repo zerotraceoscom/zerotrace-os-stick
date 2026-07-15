@@ -1,0 +1,21 @@
+#!/bin/bash
+set -e
+echo "[Hook 38] Configuring auto-backup..."
+chmod +x /usr/local/bin/phantom-auto-backup 2>/dev/null || true
+cat > /etc/systemd/system/phantom-auto-backup.service << 'EOF'
+[Unit]
+Description=Zero Trace OS Automatic Proton Drive Backup
+After=network-online.target multi-user.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/phantom-auto-backup
+User=root
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl enable phantom-auto-backup.service
+echo "[Hook 38] Auto-backup configured."

@@ -1,0 +1,289 @@
+#!/bin/bash
+# Zero Trace OS — Backup Wizard
+# Two options: Proton Drive (cloud) or external USB stick (local)
+
+TITLE="Zero Trace OS — Backup"
+VAULT_MOUNT="/media/phantom/PhantomVault"
+RCLONE_CONFIG="/etc/phantom/rclone.conf"
+BACKUP_CONFIG="/etc/phantom/backup.conf"
+SESSION_FLAG="/tmp/phantom-backup-shown"
+LOG="/tmp/phantom-backup.log"
+
+mkdir -p /etc/phantom
+touch "$LOG"
+
+log() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG"
+}
+
+# Run only once per boot
+if [ -f "$SESSION_FLAG" ]; then
+    exit 0
+fi
+
+touch "$SESSION_FLAG"
+
+# Wait for internet connection (max 3 minutes)
+INET_WAIT=0
+while [ $INET_WAIT -lt 180 ]; do
+    if curl -s --max-time 3 "https://1.1.1.1" > /dev/null 2>&1; then
+        break
+    fi
+    sleep 5
+    INET_WAIT=$(( INET_WAIT + 5 ))
+done
+
+if [ $INET_WAIT -ge 180 ]; then
+    log "No internet after 3 minutes — skipping backup wizard."
+    exit 0
+fi
+
+# Wait 5 minutes after internet before showing backup wizard
+# (VPN wizard needs to finish first, user needs time to settle)
+sleep 300
+
+# Wait up to 90 seconds for vault to be mounted (user needs time to enter LUKS password)
+WAIT=0
+while [ $WAIT -lt 90 ]; do
+    if mountpoint -q "$VAULT_MOUNT" 2>/dev/null; then
+        break
+    fi
+    sleep 5
+    WAIT=$(( WAIT + 5 ))
+done
+
+if ! mountpoint -q "$VAULT_MOUNT" 2>/dev/null; then
+    log "Vault not mounted after 90s — skipping backup wizard."
+    exit 0
+fi
+
+# ── If already configured: run backup automatically ───────────────────────────
+if [ -f "$BACKUP_CONFIG" ]; then
+    source "$BACKUP_CONFIG"
+    log "Backup configured (method: $BACKUP_METHOD) — running automatically."
+
+    if [ "$BACKUP_METHOD" = "proton" ]; then
+        phantom-backup-run-proton
+    elif [ "$BACKUP_METHOD" = "usb" ]; then
+        phantom-backup-run-usb
+    fi
+    exit 0
+fi
+
+# ── First time: offer backup setup ────────────────────────────────────────────
+zenity --question \
+    --title="$TITLE" \
+    --text="<b>Zero Trace OS — Secure Backup</b>\n\nWould you like to set up automatic backup for your encrypted storage?\n\nYour files will be backed up automatically every time you boot.\n\nChoose your backup method:" \
+    --ok-label="Set Up Backup" \
+    --cancel-label="Skip" \
+    --width=480 2>/dev/null
+
+[ $? -ne 0 ] && log "User skipped backup setup." && exit 0
+
+# ── Choose backup method ───────────────────────────────────────────────────────
+METHOD=$(zenity --list \
+    --title="$TITLE" \
+    --text="Select your backup method:" \
+    --radiolist \
+    --column="" --column="Method" --column="Description" \
+    TRUE "Proton Drive" "Backup to cloud (requires Proton account)" \
+    FALSE "USB Stick" "Backup to an external USB stick" \
+    --width=520 --height=240 2>/dev/null)
+
+[ -z "$METHOD" ] && exit 0
+
+# ── PROTON DRIVE SETUP ────────────────────────────────────────────────────────
+if [ "$METHOD" = "Proton Drive" ]; then
+    log "Setting up Proton Drive backup."
+
+    PROTON_USER=$(zenity --entry \
+        --title="$TITLE" \
+        --text="Enter your Proton Drive username (email):" \
+        --width=420 2>/dev/null)
+    [ -z "$PROTON_USER" ] && exit 0
+
+    PROTON_PASS=$(zenity --password \
+        --title="$TITLE" \
+        --text="Enter your Proton Drive password:" \
+        --width=420 2>/dev/null)
+    [ -z "$PROTON_PASS" ] && exit 0
+
+    (
+        echo "10"
+        echo "# Configuring Proton Drive connection..."
+
+        cat > "$RCLONE_CONFIG" << RCLONECONF
+[protondrive]
+type = protondrive
+username = ${PROTON_USER}
+password = $(rclone obscure "${PROTON_PASS}")
+RCLONECONF
+        chmod 600 "$RCLONE_CONFIG"
+
+        echo "40"
+        echo "# Testing connection..."
+
+        if rclone --config "$RCLONE_CONFIG" lsd protondrive: --timeout 30s 2>/dev/null; then
+            echo "BACKUP_METHOD=proton" > "$BACKUP_CONFIG"
+            chmod 600 "$BACKUP_CONFIG"
+            echo "80"
+            echo "# Connection successful."
+            echo "100"
+            echo "# Done."
+        else
+            echo "100"
+            echo "# Connection failed."
+            touch /tmp/phantom-backup-failed
+        fi
+
+    ) | zenity --progress \
+        --title="$TITLE" \
+        --text="Connecting to Proton Drive..." \
+        --percentage=0 --auto-close --width=420 2>/dev/null
+
+    if [ -f /tmp/phantom-backup-failed ]; then
+        rm -f /tmp/phantom-backup-failed "$RCLONE_CONFIG" "$BACKUP_CONFIG"
+        zenity --error --title="$TITLE" \
+            --text="<b>Could not connect to Proton Drive.</b>\n\nCheck your username and password and try again.\n\nMake sure VPN is active for best results." \
+            --width=440 2>/dev/null
+        exit 1
+    fi
+
+    zenity --question \
+        --title="$TITLE" \
+        --text="<b>Proton Drive connected!</b>\n\nRun first backup now?" \
+        --ok-label="Backup Now" --cancel-label="Later" --width=400 2>/dev/null
+
+    [ $? -eq 0 ] && phantom-backup-run-proton
+    exit 0
+fi
+
+# ── USB STICK SETUP ───────────────────────────────────────────────────────────
+if [ "$METHOD" = "USB Stick" ]; then
+    log "Setting up USB stick backup."
+
+    # Detect external USB drives (exclude /dev/sda — that's the Zero Trace OS stick)
+    USB_DRIVES=$(lsblk -d -o NAME,SIZE,MODEL,TRAN -n | grep -i usb | grep -v "sda" || true)
+
+    if [ -z "$USB_DRIVES" ]; then
+        zenity --error --title="$TITLE" \
+            --text="No external USB drive detected.\n\nPlease insert a USB stick and try again.\n\nRun <tt>phantom-backup-wizard</tt> to retry." \
+            --width=420 2>/dev/null
+        exit 1
+    fi
+
+    # Build drive list for zenity
+    DRIVE_LIST=""
+    while IFS= read -r line; do
+        DEV=$(echo "$line" | awk '{print $1}')
+        SIZE=$(echo "$line" | awk '{print $2}')
+        MODEL=$(echo "$line" | awk '{$1=$2=""; print $0}' | xargs)
+        [ -z "$MODEL" ] && MODEL="Unknown"
+        DRIVE_LIST="$DRIVE_LIST /dev/$DEV [$SIZE] $MODEL"
+    done <<< "$USB_DRIVES"
+
+    SELECTED=$(zenity --list \
+        --title="$TITLE" \
+        --text="Select the USB stick for backup:\n\n<b>All data on the selected drive will be erased and encrypted.</b>" \
+        --column="Device" --column="Size" --column="Model" \
+        $DRIVE_LIST \
+        --width=520 --height=280 2>/dev/null)
+
+    [ -z "$SELECTED" ] && exit 0
+
+    zenity --question \
+        --title="$TITLE" \
+        --text="<b>⚠ Warning</b>\n\nAll data on <tt>$SELECTED</tt> will be erased.\n\nThis cannot be undone. Continue?" \
+        --ok-label="Yes, erase and use for backup" \
+        --cancel-label="Cancel" --width=440 2>/dev/null
+    [ $? -ne 0 ] && exit 0
+
+    # Password for backup stick encryption
+    while true; do
+        BPASS=$(zenity --password \
+            --title="$TITLE" \
+            --text="Set a password for the encrypted backup stick:\n\n<b>Minimum 8 characters.</b>" \
+            --width=440 2>/dev/null)
+        [ -z "$BPASS" ] && exit 0
+        [ ${#BPASS} -lt 8 ] && zenity --error --title="$TITLE" \
+            --text="Password too short." --width=340 2>/dev/null && continue
+
+        BPASS2=$(zenity --password \
+            --title="$TITLE" --text="Confirm password:" --width=420 2>/dev/null)
+        [ "$BPASS" != "$BPASS2" ] && zenity --error --title="$TITLE" \
+            --text="Passwords do not match." --width=340 2>/dev/null && continue
+        break
+    done
+
+    (
+        echo "10"
+        echo "# Preparing backup stick..."
+        umount "${SELECTED}"* 2>/dev/null || true
+        sleep 1
+
+        echo "20"
+        echo "# Creating partition table..."
+        parted -s "$SELECTED" mklabel gpt
+        parted -s "$SELECTED" mkpart primary 0% 100%
+        sleep 2
+        partprobe "$SELECTED" 2>/dev/null || true
+        sleep 1
+
+        BACKUP_PART="${SELECTED}1"
+
+        echo "40"
+        echo "# Encrypting backup stick..."
+        echo -n "$BPASS" | cryptsetup luksFormat \
+            --type luks2 \
+            --cipher aes-xts-plain64 \
+            --key-size 512 \
+            --hash sha512 \
+            --pbkdf argon2id \
+            --batch-mode \
+            "$BACKUP_PART" -
+
+        echo "60"
+        echo "# Opening encrypted backup stick..."
+        echo -n "$BPASS" | cryptsetup luksOpen "$BACKUP_PART" phantom_backup -
+
+        echo "70"
+        echo "# Creating filesystem..."
+        mkfs.ext4 -L "PhantomBackup" /dev/mapper/phantom_backup
+
+        echo "80"
+        echo "# Running first backup..."
+        BACKUP_MOUNT="/media/phantom/PhantomBackup"
+        mkdir -p "$BACKUP_MOUNT"
+        mount /dev/mapper/phantom_backup "$BACKUP_MOUNT"
+        rsync -av --delete "$VAULT_MOUNT/" "$BACKUP_MOUNT/" 2>/dev/null
+
+        echo "90"
+        echo "# Saving configuration..."
+        echo "BACKUP_METHOD=usb" > "$BACKUP_CONFIG"
+        echo "BACKUP_DEVICE=$SELECTED" >> "$BACKUP_CONFIG"
+        echo "BACKUP_PASSWORD=$(echo -n "$BPASS" | base64)" >> "$BACKUP_CONFIG"
+        chmod 600 "$BACKUP_CONFIG"
+
+        umount "$BACKUP_MOUNT" 2>/dev/null
+        cryptsetup luksClose phantom_backup 2>/dev/null
+        BPASS=""
+        BPASS2=""
+
+        echo "100"
+        echo "# Done."
+
+    ) | zenity --progress \
+        --title="$TITLE" \
+        --text="Setting up encrypted backup stick..." \
+        --percentage=0 --auto-close --width=440 2>/dev/null
+
+    if [ -f "$BACKUP_CONFIG" ]; then
+        log "USB backup configured on $SELECTED."
+        zenity --info --title="$TITLE" \
+            --text="<b>Backup configured successfully!</b>\n\nYour encrypted files will be backed up automatically to <tt>$SELECTED</tt> every time you boot with the stick inserted." \
+            --width=480 2>/dev/null
+    else
+        zenity --error --title="$TITLE" \
+            --text="Backup setup failed. Please try again." --width=380 2>/dev/null
+    fi
+fi

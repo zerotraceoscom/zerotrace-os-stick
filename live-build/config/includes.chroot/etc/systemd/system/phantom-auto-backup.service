@@ -1,0 +1,12 @@
+[Unit]
+Description=Zero Trace OS Automatic Proton Drive Backup
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/phantom-auto-backup
+User=root
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

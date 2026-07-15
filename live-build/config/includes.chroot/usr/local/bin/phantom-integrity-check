@@ -1,0 +1,47 @@
+#!/bin/bash
+# Zero Trace OS — boot integrity check
+
+MANIFEST="/etc/phantom-os/integrity-manifest.sha256"
+LOG="/tmp/phantom-integrity.log"
+FAIL=0
+
+echo "=== Zero Trace OS Integrity Check $(date) ===" > "$LOG"
+
+if [ ! -f "$MANIFEST" ]; then
+    echo "WARN: Integrity manifest not found — skipping check" >> "$LOG"
+    exit 0
+fi
+
+while IFS= read -r line; do
+    # Skip comments and empty lines
+    [[ "$line" =~ ^# ]] && continue
+    [[ -z "$line" ]] && continue
+
+    EXPECTED_HASH=$(echo "$line" | awk '{print $1}')
+    FILEPATH=$(echo "$line" | awk '{print $2}')
+
+    if [ ! -f "$FILEPATH" ]; then
+        echo "MISSING: $FILEPATH" >> "$LOG"
+        FAIL=1
+        continue
+    fi
+
+    ACTUAL_HASH=$(sha256sum "$FILEPATH" | awk '{print $1}')
+    if [ "$ACTUAL_HASH" != "$EXPECTED_HASH" ]; then
+        echo "MODIFIED: $FILEPATH" >> "$LOG"
+        FAIL=1
+    else
+        echo "OK: $FILEPATH" >> "$LOG"
+    fi
+done < "$MANIFEST"
+
+if [ "$FAIL" -eq 1 ]; then
+    echo "INTEGRITY CHECK FAILED" >> "$LOG"
+    # Notify user visually — do not block boot
+    DISPLAY=:0 XAUTHORITY=/home/phantom/.Xauthority \
+        su -c 'notify-send "Zero Trace OS Warning" \
+        "System integrity check failed. Some files may have been modified." \
+        --icon=dialog-warning --urgency=critical' phantom 2>/dev/null || true
+else
+    echo "INTEGRITY CHECK PASSED" >> "$LOG"
+fi

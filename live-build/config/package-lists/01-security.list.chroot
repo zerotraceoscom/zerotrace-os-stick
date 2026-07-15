@@ -1,0 +1,12 @@
+wireguard-tools
+iptables
+macchanger
+apparmor
+apparmor-utils
+firejail
+cryptsetup
+gnupg
+jq
+fail2ban
+xserver-xorg-input-all
+firmware-misc-nonfree

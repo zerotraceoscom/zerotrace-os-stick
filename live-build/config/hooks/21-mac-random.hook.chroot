@@ -1,0 +1,14 @@
+#!/bin/bash
+set -e
+echo "[Hook 21] Configuring MAC randomization..."
+mkdir -p /etc/NetworkManager/conf.d
+cat > /etc/NetworkManager/conf.d/mac-random.conf << 'EOF'
+[device]
+wifi.scan-rand-mac-address=yes
+
+[connection]
+wifi.cloned-mac-address=random
+ethernet.cloned-mac-address=random
+connection.stable-id=${CONNECTION}/${BOOT}
+EOF
+echo "[Hook 21] MAC randomization configured."

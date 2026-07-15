@@ -1,0 +1,22 @@
+#!/bin/sh
+
+lb config noauto \
+    --architecture amd64 \
+    --distribution trixie \
+    --archive-areas "main contrib non-free non-free-firmware" \
+    --binary-images iso-hybrid \
+    --debian-installer false \
+    --memtest none \
+    --linux-flavours amd64 \
+    --iso-application "Phantom OS" \
+    --iso-publisher "Phantom OS" \
+    --iso-volume "PhantomOS" \
+    --mirror-bootstrap "http://deb.debian.org/debian" \
+    --mirror-chroot "http://deb.debian.org/debian" \
+    --mirror-chroot-security "none" \
+    --mirror-binary "http://deb.debian.org/debian" \
+    --mirror-binary-security "none" \
+    --security false \
+    --apt-secure false \
+    --initsystem systemd \
+    "${@}"

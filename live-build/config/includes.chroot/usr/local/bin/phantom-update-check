@@ -1,0 +1,128 @@
+#!/bin/bash
+# Zero Trace OS — OTA Update Check via Cloudflare R2
+
+TITLE="Zero Trace OS — Update"
+R2_PUBLIC="https://pub-9e89c30438e0462baf1a71fba02602a9.r2.dev"
+VERSION_URL="${R2_PUBLIC}/version.txt"
+CURRENT_VERSION_FILE="/etc/phantom/version"
+DOWNLOAD_DIR="/home/phantom/Downloads"
+LOG="/var/log/phantom-update.log"
+SESSION_FLAG="/tmp/phantom-update-checked"
+
+# Run only once per boot
+if [ -f "$SESSION_FLAG" ]; then
+    exit 0
+fi
+touch "$SESSION_FLAG"
+
+mkdir -p "$DOWNLOAD_DIR"
+
+log() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG"
+}
+
+touch "$LOG"
+
+# ── Read current version ──────────────────────────────────────────────────────
+CURRENT_VERSION="00000000"
+if [ -f "$CURRENT_VERSION_FILE" ]; then
+    CURRENT_VERSION=$(cat "$CURRENT_VERSION_FILE" | tr -d '[:space:]')
+fi
+
+log "Current version: $CURRENT_VERSION"
+
+# ── Fetch latest version from R2 ─────────────────────────────────────────────
+LATEST_VERSION=$(curl -s \
+    --max-time 10 \
+    --retry 2 \
+    "$VERSION_URL" 2>/dev/null | tr -d '[:space:]')
+
+if [ -z "$LATEST_VERSION" ]; then
+    log "Could not reach R2 — skipping update check."
+    exit 0
+fi
+
+log "Latest version: $LATEST_VERSION"
+
+# ── Compare versions ──────────────────────────────────────────────────────────
+if [ "$LATEST_VERSION" -le "$CURRENT_VERSION" ] 2>/dev/null; then
+    log "Already up to date."
+    exit 0
+fi
+
+log "Update available: $CURRENT_VERSION -> $LATEST_VERSION"
+
+# ── Notify user ───────────────────────────────────────────────────────────────
+zenity --question \
+    --title="$TITLE" \
+    --text="<b>Zero Trace OS Update Available</b>\n\nCurrent version: <tt>$CURRENT_VERSION</tt>\nNew version:     <tt>$LATEST_VERSION</tt>\n\nA new version of Zero Trace OS is available for download.\n\nThe ISO will be downloaded to:\n<tt>$DOWNLOAD_DIR</tt>\n\nDownload now?" \
+    --ok-label="Download Update" \
+    --cancel-label="Remind Me Later" \
+    --width=480 2>/dev/null
+
+if [ $? -ne 0 ]; then
+    log "User declined update download."
+    exit 0
+fi
+
+# ── Build ISO filename and URL ────────────────────────────────────────────────
+ISO_NAME="phantom-os-${LATEST_VERSION}.iso"
+ISO_URL="${R2_PUBLIC}/${ISO_NAME}"
+ISO_PATH="${DOWNLOAD_DIR}/${ISO_NAME}"
+
+# ── Check disk space (need at least 4GB) ─────────────────────────────────────
+AVAIL_KB=$(df -k "$DOWNLOAD_DIR" | awk 'NR==2 {print $4}')
+NEEDED_KB=4194304  # 4GB in KB
+
+if [ "$AVAIL_KB" -lt "$NEEDED_KB" ]; then
+    zenity --error \
+        --title="$TITLE" \
+        --text="<b>Not enough disk space.</b>\n\nAvailable: $(( AVAIL_KB / 1024 ))MB\nRequired: 4096MB\n\nFree up space and try again." \
+        --width=400 2>/dev/null
+    log "Not enough disk space for download."
+    exit 1
+fi
+
+# ── Download with progress ────────────────────────────────────────────────────
+log "Starting download: $ISO_URL"
+
+curl -L \
+    --max-time 3600 \
+    --retry 3 \
+    --progress-bar \
+    -o "$ISO_PATH" \
+    "$ISO_URL" 2>&1 | \
+stdbuf -oL tr '\r' '\n' | \
+grep -o '[0-9]*\.[0-9]' | \
+awk '{printf "%d\n# Downloading Zero Trace OS %s...\n", int($1), "'"$LATEST_VERSION"'"}' | \
+zenity --progress \
+    --title="$TITLE" \
+    --text="Starting download..." \
+    --percentage=0 \
+    --auto-close \
+    --width=460 2>/dev/null
+
+CURL_EXIT=${PIPESTATUS[0]}
+
+if [ $CURL_EXIT -ne 0 ] || [ ! -f "$ISO_PATH" ]; then
+    log "Download failed (exit: $CURL_EXIT)."
+    zenity --error \
+        --title="$TITLE" \
+        --text="<b>Download failed.</b>\n\nCheck your internet connection and try again.\n\nRun <tt>phantom-update-check</tt> in a terminal to retry." \
+        --width=420 2>/dev/null
+    rm -f "$ISO_PATH"
+    exit 1
+fi
+
+log "Download complete: $ISO_PATH"
+
+# ── Success ───────────────────────────────────────────────────────────────────
+zenity --info \
+    --title="$TITLE" \
+    --text="<b>Download complete!</b>\n\nZero Trace OS <tt>$LATEST_VERSION</tt> downloaded to:\n<tt>$ISO_PATH</tt>\n\n<b>To update your USB stick:</b>\n1. On another computer, flash this ISO to a new USB\n2. Use Rufus (Windows) or dd (Linux)\n3. Boot from the new stick\n\nFile: <tt>$ISO_NAME</tt>" \
+    --width=500 2>/dev/null
+
+# Open file manager at Downloads
+thunar "$DOWNLOAD_DIR" &
+
+log "Update notification complete."

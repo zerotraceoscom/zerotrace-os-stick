@@ -1,0 +1,36 @@
+#!/bin/bash
+VAULT="/media/phantom/PhantomVault"
+TB_VAULT="$VAULT/thunderbird"
+TB_HOME="$HOME/.thunderbird"
+
+# Check if LUKS vault is mounted
+if ! mountpoint -q "$VAULT" 2>/dev/null; then
+    echo "Vault not mounted, skipping."
+    exit 0
+fi
+
+# Already symlinked correctly
+if [ -L "$TB_HOME" ] && [ "$(readlink -f "$TB_HOME")" = "$TB_VAULT" ]; then
+    echo "Thunderbird already linked to vault."
+    exit 0
+fi
+
+# Create thunderbird dir on vault if not exists
+mkdir -p "$TB_VAULT"
+
+# If thunderbird profile exists as regular directory, move it to vault
+if [ -d "$TB_HOME" ] && [ ! -L "$TB_HOME" ]; then
+    echo "Moving existing Thunderbird profile to vault..."
+    # Close Thunderbird if running
+    pkill -x thunderbird 2>/dev/null || true
+    sleep 2
+    cp -a "$TB_HOME"/. "$TB_VAULT/" 2>/dev/null || true
+    rm -rf "$TB_HOME"
+fi
+
+# Remove stale symlink if any
+[ -L "$TB_HOME" ] && rm -f "$TB_HOME"
+
+# Create symlink
+ln -sf "$TB_VAULT" "$TB_HOME"
+echo "Thunderbird profile linked to encrypted storage."

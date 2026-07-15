@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom License Check
+Exec=/usr/local/bin/phantom-license-check
+Hidden=false
+NoDisplay=false
+X-GNOME-Autostart-enabled=true
+X-GNOME-Autostart-Delay=5
+Comment=Verify Zero Trace OS license at login

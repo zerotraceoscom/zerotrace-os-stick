@@ -1,0 +1,12 @@
+[Unit]
+Description=Zero Trace OS Serial Reader
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/phantom-serial-read
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,17 @@
+# Build artifacts
+live-build/chroot/
+live-build/binary/
+live-build/.build/
+output/
+*.iso
+
+# Staging files (large binaries)
+live-build/config/includes.chroot/opt/phantom-staging/
+
+# Credentials - NEVER commit these
+scripts/phantom-admin.sh
+
+# Temp files
+*.tmp
+*.log
+live-build/cache/

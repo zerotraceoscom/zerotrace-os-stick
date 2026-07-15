@@ -1,0 +1,12 @@
+#!/bin/bash
+set -e
+echo "[Hook 28] Installing backup wizard..."
+apt-get install -y --no-install-recommends zenity curl rsync cryptsetup
+curl -L -o /tmp/rclone.zip https://downloads.rclone.org/rclone-current-linux-amd64.zip
+unzip -o /tmp/rclone.zip -d /tmp/rclone-extract
+cp /tmp/rclone-extract/rclone-*-linux-amd64/rclone /usr/bin/rclone
+chmod 755 /usr/bin/rclone
+rm -rf /tmp/rclone.zip /tmp/rclone-extract
+chmod +x /usr/local/bin/phantom-backup-wizard 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-backup-run-proton 2>/dev/null || true
+echo "[Hook 28] Backup wizard installed."

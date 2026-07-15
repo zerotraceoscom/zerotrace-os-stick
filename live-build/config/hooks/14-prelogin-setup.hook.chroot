@@ -1,0 +1,25 @@
+#!/bin/bash
+set -e
+cat > /usr/local/bin/phantom-pre-session.sh << 'PRESCRIPT'
+#!/bin/bash
+if id phantom &>/dev/null; then
+    mkdir -p /home/phantom/.config/xfce4/xfconf/xfce-perchannel-xml
+    cp -f /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml /home/phantom/.config/xfce4/xfconf/xfce-perchannel-xml/ 2>/dev/null
+    mkdir -p /home/phantom/.config/FreeTube
+    cp -f /etc/skel/.config/FreeTube/settings.db /home/phantom/.config/FreeTube/settings.db 2>/dev/null || true
+    chown -R phantom:phantom /home/phantom/.config
+    PANEL_XML="/home/phantom/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+    if [ -f "$PANEL_XML" ]; then
+        sed -i 's/name="size" type="[^"]*" value="[^"]*"/name="size" type="int" value="34"/g' "$PANEL_XML"
+        chown phantom:phantom "$PANEL_XML"
+    fi
+fi
+exit 0
+PRESCRIPT
+chmod +x /usr/local/bin/phantom-pre-session.sh
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/50-phantom-pre-session.conf << 'LDCONF'
+[Seat:*]
+session-setup-script=/usr/local/bin/phantom-pre-session.sh
+LDCONF
+echo "Hook 14-prelogin-setup DONE"

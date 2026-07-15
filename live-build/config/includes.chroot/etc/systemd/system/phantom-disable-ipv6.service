@@ -1,0 +1,12 @@
+[Unit]
+Description=Zero Trace OS Disable IPv6
+After=network.target
+After=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c 'sysctl -w net.ipv6.conf.all.disable_ipv6=1; sysctl -w net.ipv6.conf.default.disable_ipv6=1; for iface in $(ls /proc/sys/net/ipv6/conf/); do sysctl -w net.ipv6.conf.${iface}.disable_ipv6=1 2>/dev/null || true; done; ip -6 addr flush dev wlp1s0 2>/dev/null || true'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

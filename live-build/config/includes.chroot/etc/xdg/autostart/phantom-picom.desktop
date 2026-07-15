@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom Compositor
+Exec=/usr/local/bin/phantom-start-picom
+Hidden=false
+X-GNOME-Autostart-enabled=true

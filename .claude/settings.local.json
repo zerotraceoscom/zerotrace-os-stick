@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(awk 'NR>1 {perm=$1; name=$NF; exec=\"NO\"; if \\(perm ~ /x/\\) exec=\"OK\"; print exec, name}')",
+      "Bash(awk 'NR>1 {perm=$1; name=$NF; exec=\"NO +x\"; if \\(perm ~ /x/\\) exec=\"OK\"; print exec, name}')",
+      "Bash(awk '{print $1, $NF}')",
+      "Bash(chmod +x *)",
+      "Bash(python3 *)"
+    ]
+  }
+}

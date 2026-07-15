@@ -1,0 +1,40 @@
+#!/bin/bash
+TITLE="Zero Trace OS — Backup"
+BACKUP_CONFIG="/etc/phantom/backup.conf"
+VAULT_MOUNT="/media/phantom/PhantomVault"
+BACKUP_MOUNT="/media/phantom/PhantomBackup"
+LOG="/tmp/phantom-backup.log"
+
+[ ! -f "$BACKUP_CONFIG" ] && exit 1
+source "$BACKUP_CONFIG"
+
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG"; }
+
+BACKUP_PART="${BACKUP_DEVICE}1"
+
+# Check if backup stick is inserted
+if ! lsblk "$BACKUP_PART" &>/dev/null; then
+    log "Backup stick not inserted — skipping."
+    exit 0
+fi
+
+log "Starting USB backup to $BACKUP_DEVICE..."
+
+BPASS=$(echo "$BACKUP_PASSWORD" | base64 -d)
+echo -n "$BPASS" | cryptsetup luksOpen "$BACKUP_PART" phantom_backup - 2>/dev/null
+
+if [ $? -ne 0 ]; then
+    log "Failed to unlock backup stick."
+    exit 1
+fi
+
+mkdir -p "$BACKUP_MOUNT"
+mount /dev/mapper/phantom_backup "$BACKUP_MOUNT" 2>/dev/null
+rsync -av --delete "$VAULT_MOUNT/" "$BACKUP_MOUNT/" >> "$LOG" 2>&1
+
+umount "$BACKUP_MOUNT" 2>/dev/null
+cryptsetup luksClose phantom_backup 2>/dev/null
+BPASS=""
+
+log "USB backup complete."
+zenity --notification --text="Backup to USB stick complete." 2>/dev/null &

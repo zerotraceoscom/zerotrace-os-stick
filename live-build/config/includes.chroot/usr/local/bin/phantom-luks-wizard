@@ -1,0 +1,214 @@
+#!/bin/bash
+# Zero Trace OS — LUKS2 Wizard using loop device with offset
+# Proven approach from v1 — no partition creation needed
+
+TITLE="Zero Trace OS — Encrypted Storage"
+BOOT_DISK="/dev/sda"
+MAPPER_NAME="phantom_vault"
+MOUNT_POINT="/media/phantom/PhantomVault"
+SESSION_FLAG="/tmp/phantom-luks-shown"
+LOG="/tmp/phantom-luks.log"
+OFFSET_FILE="/tmp/phantom-luks-offset"
+
+touch "$LOG"
+
+log() {
+    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $1" >> "$LOG"
+}
+
+# Run only once per boot session
+if [ -f "$SESSION_FLAG" ]; then
+    exit 0
+fi
+touch "$SESSION_FLAG"
+
+mkdir -p "$MOUNT_POINT" 2>/dev/null || true
+
+# ── Calculate offset and size ─────────────────────────────────────────────────
+TOTAL_SECTORS=$(fdisk -l "$BOOT_DISK" 2>/dev/null | grep "^Disk $BOOT_DISK:" | awk '{print $7}')
+LAST_END=$(fdisk -l "$BOOT_DISK" 2>/dev/null | grep "^/dev/" | tail -1 | awk '{print $3}')
+
+if [ -z "$TOTAL_SECTORS" ] || [ -z "$LAST_END" ]; then
+    log "Cannot read disk layout."
+    exit 0
+fi
+
+START_SECTOR=$(( LAST_END + 1 ))
+FREE_SECTORS=$(( TOTAL_SECTORS - START_SECTOR ))
+FREE_MB=$(( FREE_SECTORS * 512 / 1024 / 1024 ))
+OFFSET_BYTES=$(( START_SECTOR * 512 ))
+SIZE_BYTES=$(( FREE_SECTORS * 512 ))
+
+log "Disk layout: total=$TOTAL_SECTORS, last_end=$LAST_END, free=${FREE_MB}MB"
+log "Loop offset: $OFFSET_BYTES bytes, size: $SIZE_BYTES bytes"
+
+if [ "$FREE_MB" -lt 500 ]; then
+    log "Not enough free space ($FREE_MB MB). Skipping."
+    exit 0
+fi
+
+# Save offset for future mounts
+echo "$OFFSET_BYTES $SIZE_BYTES" > "$OFFSET_FILE"
+
+# ── Setup loop device ─────────────────────────────────────────────────────────
+setup_loop() {
+    LOOP_DEV=$(losetup -f --show --offset "$OFFSET_BYTES" --sizelimit "$SIZE_BYTES" "$BOOT_DISK" 2>/dev/null)
+    echo "$LOOP_DEV"
+}
+
+# ── CASE 1: LUKS already exists — unlock and mount ────────────────────────────
+LOOP_DEV=$(setup_loop)
+if [ -z "$LOOP_DEV" ]; then
+    log "Failed to create loop device."
+    exit 1
+fi
+
+if cryptsetup isLuks "$LOOP_DEV" 2>/dev/null; then
+    log "LUKS found on loop device — prompting for unlock."
+    losetup -d "$LOOP_DEV" 2>/dev/null
+
+    PASS=$(zenity --password \
+        --title="$TITLE" \
+        --text="Enter your encrypted storage password:" \
+        --width=420 2>/dev/null)
+
+    if [ -z "$PASS" ]; then
+        log "User cancelled unlock."
+        exit 0
+    fi
+
+    LOOP_DEV=$(setup_loop)
+    echo -n "$PASS" | cryptsetup luksOpen "$LOOP_DEV" "$MAPPER_NAME" - 2>/dev/null
+
+    if [ $? -eq 0 ]; then
+        mount /dev/mapper/$MAPPER_NAME "$MOUNT_POINT" 2>/dev/null
+        if [ $? -eq 0 ]; then
+            chown phantom:phantom "$MOUNT_POINT" 2>/dev/null || true
+            log "Vault mounted at $MOUNT_POINT"
+su phantom -c "/usr/local/bin/phantom-thunderbird-setup" 2>/dev/null || true
+su phantom -c "/usr/local/bin/phantom-keepass-setup" 2>/dev/null || true
+            zenity --notification \
+                --text="Encrypted storage unlocked at: $MOUNT_POINT" 2>/dev/null &
+        else
+            cryptsetup luksClose "$MAPPER_NAME" 2>/dev/null
+            losetup -d "$LOOP_DEV" 2>/dev/null
+            zenity --error --title="$TITLE" \
+                --text="Failed to mount encrypted storage." --width=360 2>/dev/null
+        fi
+    else
+        losetup -d "$LOOP_DEV" 2>/dev/null
+        zenity --error --title="$TITLE" \
+            --text="Incorrect password." --width=360 2>/dev/null
+        log "Wrong password."
+    fi
+    PASS=""
+    exit 0
+fi
+
+# ── CASE 2: No LUKS — offer to create ────────────────────────────────────────
+losetup -d "$LOOP_DEV" 2>/dev/null
+
+log "No LUKS found. Free space: ${FREE_MB}MB. Offering creation."
+
+zenity --question \
+    --title="$TITLE" \
+    --text="<b>Zero Trace OS — Encrypted Storage</b>\n\nWould you like to create an encrypted storage partition?\n\nFree space available: <b>${FREE_MB}MB</b>\n\nYour files will be stored securely between sessions.\n\n<b>Note:</b> This does not affect Zero Trace OS." \
+    --ok-label="Create Encrypted Storage" \
+    --cancel-label="Skip" \
+    --width=500 2>/dev/null
+
+if [ $? -ne 0 ]; then
+    log "User skipped LUKS setup."
+    exit 0
+fi
+
+# Get password
+while true; do
+    PASS=$(zenity --password \
+        --title="$TITLE" \
+        --text="Set a password for your encrypted storage:\n\n<b>Minimum 8 characters. Keep this safe — it cannot be recovered.</b>" \
+        --width=440 2>/dev/null)
+
+    [ -z "$PASS" ] && exit 0
+
+    if [ ${#PASS} -lt 8 ]; then
+        zenity --error --title="$TITLE" \
+            --text="Password too short. Minimum 8 characters." --width=360 2>/dev/null
+        continue
+    fi
+
+    PASS2=$(zenity --password \
+        --title="$TITLE" --text="Confirm your password:" --width=420 2>/dev/null)
+
+    if [ "$PASS" != "$PASS2" ]; then
+        zenity --error --title="$TITLE" \
+            --text="Passwords do not match." --width=360 2>/dev/null
+        continue
+    fi
+
+    break
+done
+
+# Create LUKS on loop device
+(
+    echo "10"
+    echo "# Creating loop device..."
+    LOOP_DEV=$(setup_loop)
+    if [ -z "$LOOP_DEV" ]; then
+        exit 1
+    fi
+
+    echo "25"
+    echo "# Encrypting with AES-256..."
+    echo -n "$PASS" | cryptsetup luksFormat \
+        --type luks2 \
+        --cipher aes-xts-plain64 \
+        --key-size 512 \
+        --hash sha512 \
+        --pbkdf argon2id \
+        --batch-mode \
+        "$LOOP_DEV" -
+
+    echo "50"
+    echo "# Opening encrypted volume..."
+    echo -n "$PASS" | cryptsetup luksOpen "$LOOP_DEV" "$MAPPER_NAME" -
+
+    echo "70"
+    echo "# Creating filesystem..."
+    mkfs.ext4 -L "PhantomVault" /dev/mapper/$MAPPER_NAME
+
+    echo "85"
+    echo "# Mounting..."
+    mount /dev/mapper/$MAPPER_NAME "$MOUNT_POINT"
+    chown phantom:phantom "$MOUNT_POINT" 2>/dev/null || true
+
+    PASS=""
+    PASS2=""
+
+    echo "100"
+    echo "# Done."
+
+) | zenity --progress \
+    --title="$TITLE" \
+    --text="Setting up encrypted storage..." \
+    --percentage=0 \
+    --auto-close \
+    --width=440 2>/dev/null
+
+# Verify success
+if mountpoint -q "$MOUNT_POINT" 2>/dev/null; then
+    log "LUKS created and mounted successfully."
+su phantom -c "/usr/local/bin/phantom-thunderbird-setup" 2>/dev/null || true
+su phantom -c "/usr/local/bin/phantom-keepass-setup" 2>/dev/null || true
+    zenity --info \
+        --title="$TITLE" \
+        --text="<b>Encrypted storage created!</b>\n\nYour secure storage is at:\n<tt>$MOUNT_POINT</tt>\n\nFiles saved here persist between sessions." \
+        --width=460 2>/dev/null
+    su phantom -c "thunar '$MOUNT_POINT'" 2>/dev/null &
+su phantom -c "/usr/local/bin/phantom-thunderbird-setup" 2>/dev/null || true
+su phantom -c "/usr/local/bin/phantom-keepass-setup" 2>/dev/null || true
+else
+    log "LUKS setup failed."
+    zenity --error --title="$TITLE" \
+        --text="Failed to create encrypted storage.\nCheck /tmp/phantom-luks.log for details." --width=400 2>/dev/null
+fi

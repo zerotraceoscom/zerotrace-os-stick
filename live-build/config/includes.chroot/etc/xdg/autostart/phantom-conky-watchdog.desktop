@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom Conky Watchdog
+Exec=/usr/local/bin/phantom-conky-watchdog
+Hidden=false
+X-GNOME-Autostart-enabled=true

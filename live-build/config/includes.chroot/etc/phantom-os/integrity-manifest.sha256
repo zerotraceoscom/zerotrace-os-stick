@@ -1,0 +1,15 @@
+# Zero Trace OS Integrity Manifest
+# Generated at build time: 2026-06-12 17:54:44 UTC
+
+fa4e72e9ead388d8078978931e0cf7c8ddd4ca6feeca7f5ff0755e957eef235d  /usr/local/bin/phantom-vpn-wizard
+# MISSING AT BUILD: /usr/local/bin/phantom-killswitch
+55d5feab9345dcd8207a4e46ff7595922d2ba1f15ec6317914801b195fa08d17  /usr/local/bin/phantom-panic
+62b5b35fa92e1fe109622b676daa549ea6edc9fab389f81bbf2d7e154120231d  /usr/local/bin/phantom-usbkill
+27c5a0fb3c3e4d2b6f3571a1b922a500996750e063416f55e6491ba4b6a7715b  /usr/local/bin/phantom-auto-backup
+4755288f61ea3803c36d3f60c0ea4cde587e11ebeee591246c48e53aecaedae0  /usr/local/bin/phantom-setup-panic-key
+2f7e7e0a2703d1765794209017f25aad294ccefacbd376d1e936dbf5b52f2b97  /etc/systemd/system/phantom-usbkill.service
+2e1562ecc0903322ba7496033f6017151771eab36e10cf760cc6d93b19024189  /etc/systemd/system/phantom-auto-backup.service
+# MISSING AT BUILD: /etc/iptables/rules.v4
+# MISSING AT BUILD: /etc/NetworkManager/conf.d/mac-random.conf
+
+# End of manifest

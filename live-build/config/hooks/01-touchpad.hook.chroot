@@ -1,0 +1,16 @@
+#!/bin/bash
+set -e
+echo "[Hook 01] Configuring touchpad..."
+mkdir -p /etc/X11/xorg.conf.d
+cat > /etc/X11/xorg.conf.d/40-libinput.conf << 'EOF'
+Section "InputClass"
+    Identifier "touchpad"
+    Driver "libinput"
+    MatchIsTouchpad "on"
+    Option "Tapping" "on"
+    Option "NaturalScrolling" "true"
+    Option "ClickMethod" "clickfinger"
+    Option "DisableWhileTyping" "true"
+EndSection
+EOF
+echo "[Hook 01] Touchpad configured."

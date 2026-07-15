@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "[Hook 33] Skipped - Mullvad Browser handled by hook 11."

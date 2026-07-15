@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom VPN Setup
+Comment=Configure Mullvad VPN at first login
+Exec=/usr/local/bin/phantom-vpn-wizard
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
+X-XFCE-Autostart-Override=true
+Terminal=false

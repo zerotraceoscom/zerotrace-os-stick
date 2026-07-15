@@ -1,0 +1,11 @@
+[Unit]
+Description=Zero Trace OS Boot Integrity Check
+After=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/true
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

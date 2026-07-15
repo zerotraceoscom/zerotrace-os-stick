@@ -1,0 +1,45 @@
+#!/bin/bash
+VAULT="/media/phantom/PhantomVault"
+KP_VAULT="$VAULT/keepassxc"
+KP_HOME="$HOME/.config/KeePassXC"
+
+# Check if LUKS vault is mounted
+if ! mountpoint -q "$VAULT" 2>/dev/null; then
+    echo "Vault not mounted, skipping."
+    exit 0
+fi
+
+# Already symlinked correctly
+if [ -L "$KP_HOME" ] && [ "$(readlink -f "$KP_HOME")" = "$KP_VAULT" ]; then
+    echo "KeePassXC already linked to vault."
+    exit 0
+fi
+
+# Create keepassxc dir on vault if not exists
+mkdir -p "$KP_VAULT"
+
+# If config exists as regular directory, move it to vault
+if [ -d "$KP_HOME" ] && [ ! -L "$KP_HOME" ]; then
+    echo "Moving existing KeePassXC config to vault..."
+    pkill -x keepassxc 2>/dev/null || true
+    sleep 2
+    cp -a "$KP_HOME"/. "$KP_VAULT/" 2>/dev/null || true
+    rm -rf "$KP_HOME"
+fi
+
+# Remove stale symlink if any
+[ -L "$KP_HOME" ] && rm -f "$KP_HOME"
+
+# Create symlink
+ln -sf "$KP_VAULT" "$KP_HOME"
+
+# Also link the database directory for .kdbx files
+KP_DB_VAULT="$VAULT/keepassxc-db"
+KP_DB_HOME="$HOME/KeePass"
+mkdir -p "$KP_DB_VAULT"
+if [ ! -L "$KP_DB_HOME" ]; then
+    rm -rf "$KP_DB_HOME" 2>/dev/null || true
+    ln -sf "$KP_DB_VAULT" "$KP_DB_HOME"
+fi
+
+echo "KeePassXC linked to encrypted storage."

@@ -1,0 +1,26 @@
+#!/bin/bash
+set -e
+echo "[Hook 09b] Setting up serial reader from EFI partition..."
+
+chmod +x /usr/local/bin/phantom-serial-read
+chmod +x /usr/local/bin/phantom-serial-save
+
+cat > /etc/systemd/system/phantom-serial.service << 'SVCEOF'
+[Unit]
+Description=Zero Trace OS Serial Reader
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/phantom-serial-read
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target
+SVCEOF
+systemctl enable phantom-serial.service
+
+echo "phantom ALL=(ALL) NOPASSWD: /usr/local/bin/phantom-serial-save" >> /etc/sudoers.d/phantom-serial
+chmod 440 /etc/sudoers.d/phantom-serial
+echo "[Hook 09b] Serial reader configured."

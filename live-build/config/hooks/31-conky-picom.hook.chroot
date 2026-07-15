@@ -1,0 +1,8 @@
+#!/bin/bash
+set -e
+echo "[HOOK 31] Installing and configuring Conky + Picom..."
+apt-get install -y conky-std picom 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-start-conky 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-conky-watchdog 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-start-picom 2>/dev/null || true
+echo "[HOOK 31] Conky + Picom configured successfully."

@@ -1,0 +1,19 @@
+#!/bin/bash
+set -e
+echo "[Hook binary] Creating vmlinuz symlinks..."
+
+cd binary/live/
+
+if [ ! -f vmlinuz ] && [ -f vmlinuz-* ]; then
+    KERNEL=$(ls vmlinuz-* | head -1)
+    ln -sf "$KERNEL" vmlinuz
+    echo "Created symlink: vmlinuz -> $KERNEL"
+fi
+
+if [ ! -f initrd.img ] && [ -f initrd.img-* ]; then
+    INITRD=$(ls initrd.img-* | head -1)
+    ln -sf "$INITRD" initrd.img
+    echo "Created symlink: initrd.img -> $INITRD"
+fi
+
+ls -la vmlinuz* initrd.img* 2>/dev/null

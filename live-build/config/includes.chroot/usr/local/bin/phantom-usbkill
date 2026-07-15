@@ -1,0 +1,62 @@
+#!/bin/bash
+# Zero Trace OS USBKill — shutdown when boot USB port disappears
+# Checks /sys/bus/usb/devices/ for the USB port (most reliable method)
+
+LOGFILE="/tmp/phantom-usbkill.log"
+
+log() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$LOGFILE"
+}
+
+sleep 10
+
+# Enable sysrq for emergency shutdown
+echo 1 > /proc/sys/kernel/sysrq 2>/dev/null || true
+
+# Find boot device
+BOOT_PART=""
+if [ -d /run/live/medium ]; then
+    BOOT_PART=$(df /run/live/medium 2>/dev/null | tail -1 | awk '{print $1}')
+fi
+
+if [ -z "$BOOT_PART" ]; then
+    log "ERROR: Cannot detect boot partition — USBKill disabled"
+    exit 0
+fi
+
+BOOT_DISK=$(lsblk -no PKNAME "$BOOT_PART" 2>/dev/null | head -1)
+if [ -z "$BOOT_DISK" ]; then
+    BOOT_DISK=$(echo "$BOOT_PART" | sed 's|/dev/||;s/[0-9]*$//')
+fi
+
+# Extract USB port from sysfs path (e.g., "1-4" from usb1/1-4/...)
+USB_PORT=$(readlink -f /sys/block/${BOOT_DISK}/device 2>/dev/null | sed 's|.*usb[0-9]*/||' | cut -d/ -f1)
+
+if [ -z "$USB_PORT" ]; then
+    log "ERROR: Cannot determine USB port — USBKill disabled"
+    exit 0
+fi
+
+USB_PATH="/sys/bus/usb/devices/${USB_PORT}"
+
+if [ ! -d "$USB_PATH" ]; then
+    log "ERROR: USB path $USB_PATH not found — USBKill disabled"
+    exit 0
+fi
+
+log "Boot device: /dev/$BOOT_DISK (USB port: $USB_PORT)"
+log "Monitoring: $USB_PATH"
+log "USBKill monitor started (USB port check method)"
+
+while true; do
+    sleep 2
+
+    if [ ! -d "$USB_PATH" ]; then
+        log "ALERT: USB port $USB_PORT disappeared — boot USB removed"
+        echo o > /proc/sysrq-trigger 2>/dev/null
+        sleep 2
+        /sbin/poweroff -f -f 2>/dev/null
+        sleep 3
+        echo b > /proc/sysrq-trigger 2>/dev/null
+    fi
+done

@@ -1,0 +1,37 @@
+#!/bin/bash
+set -e
+echo "[Zero Trace OS] 18: Installing WireGuard VPN infrastructure..."
+
+apt-get install -y --no-install-recommends wireguard-tools curl jq resolvconf
+
+mkdir -p /etc/wireguard
+chmod 700 /etc/wireguard
+mkdir -p /var/lib/phantom-vpn
+chmod 700 /var/lib/phantom-vpn
+
+chmod +x /usr/local/bin/phantom-vpn-setup 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-vpn-connect 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-vpn-disconnect 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-vpn-status 2>/dev/null || true
+
+cat > /etc/systemd/system/phantom-vpn.service << 'ENDOFSVC'
+[Unit]
+Description=Zero Trace OS WireGuard VPN
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/wireguard/wg0.conf
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/bin/phantom-vpn-connect
+ExecStop=/usr/local/bin/phantom-vpn-disconnect
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+ENDOFSVC
+
+systemctl enable phantom-vpn.service
+echo "[Zero Trace OS] 18: WireGuard VPN infrastructure complete."

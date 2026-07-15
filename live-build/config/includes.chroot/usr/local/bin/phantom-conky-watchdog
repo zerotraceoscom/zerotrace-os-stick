@@ -1,0 +1,9 @@
+#!/bin/bash
+sleep 15
+while true; do
+    if ! pgrep -x conky > /dev/null; then
+        sleep 2
+        conky -d -c "$HOME/.config/conky/conky.conf" &
+    fi
+    sleep 30
+done

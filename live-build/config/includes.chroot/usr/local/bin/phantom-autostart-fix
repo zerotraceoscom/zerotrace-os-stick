@@ -1,0 +1,13 @@
+#!/bin/bash
+# Runs at XFCE session start for user phantom
+# Copies all autostart files from skel
+DEST="/home/phantom/.config/autostart"
+mkdir -p "$DEST"
+cp -f /etc/skel/.config/autostart/*.desktop "$DEST/" 2>/dev/null || true
+
+# Start VPN tray if not running
+sleep 10
+if ! pgrep -f phantom-vpn-tray > /dev/null; then
+    DISPLAY=:0.0 DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/1000/bus" \
+        /usr/local/bin/phantom-vpn-tray &
+fi

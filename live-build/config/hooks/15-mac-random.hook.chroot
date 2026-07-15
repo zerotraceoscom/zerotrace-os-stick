@@ -1,0 +1,2 @@
+#!/bin/bash
+echo "[Hook 15] Skipped - MAC randomization handled by hook 21."

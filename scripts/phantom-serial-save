@@ -1,0 +1,47 @@
+#!/bin/bash
+# Save a serial to the EFI partition so it persists across reboots
+SERIAL="$1"
+LOG="/tmp/phantom-serial.log"
+
+if [ -z "$SERIAL" ]; then
+    echo "[$(date)] ERROR: No serial provided to save" >> "$LOG"
+    exit 1
+fi
+
+# Save to license file immediately
+mkdir -p /etc/phantom
+echo "$SERIAL" > /etc/phantom/license.key
+chmod 644 /etc/phantom/license.key
+
+# Find boot device and save to EFI partition
+BOOT_PART=""
+if [ -d /run/live/medium ]; then
+    BOOT_PART=$(df /run/live/medium 2>/dev/null | tail -1 | awk '{print $1}')
+elif [ -d /lib/live/mount/medium ]; then
+    BOOT_PART=$(df /lib/live/mount/medium 2>/dev/null | tail -1 | awk '{print $1}')
+fi
+
+if [ -z "$BOOT_PART" ]; then
+    echo "[$(date)] Cannot find boot device — serial saved to RAM only" >> "$LOG"
+    exit 0
+fi
+
+BOOT_DISK=$(lsblk -no PKNAME "$BOOT_PART" 2>/dev/null | head -1)
+EFI_PART="/dev/${BOOT_DISK}2"
+
+if [ ! -b "$EFI_PART" ]; then
+    echo "[$(date)] EFI partition not found — serial saved to RAM only" >> "$LOG"
+    exit 0
+fi
+
+MOUNT_TMP=$(mktemp -d)
+mount -t vfat "$EFI_PART" "$MOUNT_TMP" 2>/dev/null
+if [ $? -eq 0 ]; then
+    echo "$SERIAL" > "$MOUNT_TMP/phantom-serial.txt"
+    sync
+    umount "$MOUNT_TMP" 2>/dev/null
+    echo "[$(date)] Serial saved to EFI partition: $SERIAL" >> "$LOG"
+else
+    echo "[$(date)] Cannot mount EFI — serial saved to RAM only" >> "$LOG"
+fi
+rmdir "$MOUNT_TMP" 2>/dev/null || true

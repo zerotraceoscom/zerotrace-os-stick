@@ -1,0 +1,5 @@
+button-icon=/usr/share/phantom-os/phantom-menu-icon.png
+show-button-title=false
+panel-width=250
+favorites=mullvad-browser.desktop,thunar.desktop,xfce4-terminal.desktop
+recent-items-max=10

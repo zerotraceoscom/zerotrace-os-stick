@@ -1,0 +1,9 @@
+#!/bin/bash
+set -e
+echo "[Hook 09c] Enabling Bluetooth service..."
+apt-get install -y --no-install-recommends bluetooth bluez blueman 2>/dev/null || true
+mkdir -p /etc/systemd/system/multi-user.target.wants/
+ln -sf /usr/lib/systemd/system/bluetooth.service \
+    /etc/systemd/system/multi-user.target.wants/bluetooth.service 2>/dev/null || true
+systemctl enable bluetooth.service 2>/dev/null || true
+echo "[Hook 09c] Bluetooth enabled."

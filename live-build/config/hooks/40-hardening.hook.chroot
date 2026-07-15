@@ -1,0 +1,66 @@
+#!/bin/bash
+set -e
+echo "[Hook 40] Applying system hardening..."
+
+# Disable unused network protocols
+echo "install dccp /bin/true" > /etc/modprobe.d/disable-protocols.conf
+echo "install sctp /bin/true" >> /etc/modprobe.d/disable-protocols.conf
+echo "install rds /bin/true" >> /etc/modprobe.d/disable-protocols.conf
+echo "install tipc /bin/true" >> /etc/modprobe.d/disable-protocols.conf
+
+# Disable KDE Connect
+systemctl disable kdeconnectd 2>/dev/null || true
+apt-get remove -y --purge kdeconnect 2>/dev/null || true
+
+# Configure password hashing rounds
+sed -i 's/^#SHA_CRYPT_MIN_ROUNDS.*/SHA_CRYPT_MIN_ROUNDS 5000/' /etc/login.defs 2>/dev/null || true
+sed -i 's/^#SHA_CRYPT_MAX_ROUNDS.*/SHA_CRYPT_MAX_ROUNDS 10000/' /etc/login.defs 2>/dev/null || true
+
+# Set default umask to 027
+sed -i 's/^UMASK\s*022/UMASK\t\t027/' /etc/login.defs 2>/dev/null || true
+
+# Legal banner
+cat > /etc/issue << 'EOF'
+WARNING: Unauthorized access to this system is prohibited.
+All activities are monitored and logged.
+Disconnect immediately if you are not an authorized user.
+EOF
+
+cat > /etc/issue.net << 'EOF'
+WARNING: Unauthorized access to this system is prohibited.
+All activities are monitored and logged.
+Disconnect immediately if you are not an authorized user.
+EOF
+
+# fail2ban jail.local
+if [ -f /etc/fail2ban/jail.conf ]; then
+    cp /etc/fail2ban/jail.conf /etc/fail2ban/jail.local
+fi
+
+# NTP client
+systemctl enable systemd-timesyncd 2>/dev/null || true
+
+# rkhunter malware scanner
+apt-get install -y --no-install-recommends rkhunter 2>/dev/null || true
+
+# auditd
+apt-get install -y --no-install-recommends auditd 2>/dev/null || true
+systemctl enable auditd 2>/dev/null || true
+
+# sysctl hardening
+cat > /etc/sysctl.d/99-zerotrace-hardening.conf << 'EOF'
+kernel.dmesg_restrict = 1
+kernel.kptr_restrict = 2
+net.ipv4.conf.all.rp_filter = 1
+net.ipv4.conf.default.rp_filter = 1
+net.ipv4.conf.all.accept_redirects = 0
+net.ipv4.conf.default.accept_redirects = 0
+net.ipv4.conf.all.send_redirects = 0
+net.ipv4.conf.all.accept_source_route = 0
+net.ipv4.tcp_syncookies = 1
+net.ipv4.icmp_echo_ignore_broadcasts = 1
+fs.protected_hardlinks = 1
+fs.protected_symlinks = 1
+EOF
+
+echo "[Hook 40] System hardening complete."

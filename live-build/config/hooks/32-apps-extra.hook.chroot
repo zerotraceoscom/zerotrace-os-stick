@@ -1,0 +1,23 @@
+#!/bin/bash
+set -e
+echo "[Hook 32] Installing extra apps from staging..."
+
+# Install FreeTube from staging (newer version with poToken fix)
+if [ -f "/opt/phantom-staging/freetube.deb" ]; then
+    echo "Installing FreeTube from staging..."
+    apt-get install -y --no-install-recommends /opt/phantom-staging/freetube.deb || \
+    dpkg -i /opt/phantom-staging/freetube.deb && apt-get install -f -y
+    echo "FreeTube installed."
+fi
+
+# Install VeraCrypt from staging
+if [ -f "/opt/phantom-staging/veracrypt.deb" ]; then
+    echo "Installing VeraCrypt from staging..."
+    apt-get install -y --no-install-recommends /opt/phantom-staging/veracrypt.deb || \
+    dpkg -i /opt/phantom-staging/veracrypt.deb && apt-get install -f -y
+    echo "VeraCrypt installed."
+fi
+
+chmod +x /usr/local/bin/phantom-thunderbird-setup 2>/dev/null || true
+chmod +x /usr/local/bin/phantom-keepass-setup 2>/dev/null || true
+echo "[Hook 32] Extra apps configured."

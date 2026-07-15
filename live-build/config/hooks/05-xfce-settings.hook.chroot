@@ -1,0 +1,132 @@
+#!/bin/bash
+set -e
+
+echo "[Phantom] Setting up XFCE settings in skel..."
+
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+
+XFCONF=/etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+
+# ── xsettings.xml ──
+cat > "$XFCONF/xsettings.xml" << 'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xsettings" version="1.0">
+  <property name="Net" type="empty">
+    <property name="ThemeName" type="string" value="Orchis-Purple-Dark"/>
+    <property name="IconThemeName" type="string" value="Papirus-Dark"/>
+    <property name="DoubleClickTime" type="int" value="250"/>
+  </property>
+  <property name="Gtk" type="empty">
+    <property name="FontName" type="string" value="Cantarell Bold 13"/>
+    <property name="MonospaceFontName" type="string" value="Monospace 10"/>
+    <property name="CursorThemeName" type="string" value="Adwaita"/>
+    <property name="CursorThemeSize" type="int" value="24"/>
+  </property>
+  <property name="Xft" type="empty">
+    <property name="Antialias" type="int" value="1"/>
+    <property name="Hinting" type="int" value="1"/>
+    <property name="HintStyle" type="string" value="hintslight"/>
+    <property name="RGBA" type="string" value="rgb"/>
+    <property name="DPI" type="int" value="96"/>
+  </property>
+</channel>
+XML
+
+# ── xfce4-screensaver.xml ──
+cat > "$XFCONF/xfce4-screensaver.xml" << 'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-screensaver" version="1.0">
+  <property name="saver" type="empty">
+    <property name="enabled" type="bool" value="false"/>
+    <property name="mode" type="int" value="0"/>
+    <property name="idle-activation" type="empty">
+      <property name="enabled" type="bool" value="false"/>
+      <property name="delay" type="int" value="0"/>
+    </property>
+  </property>
+  <property name="lock" type="empty">
+    <property name="enabled" type="bool" value="false"/>
+    <property name="sod-message" type="string" value=""/>
+  </property>
+</channel>
+XML
+
+# ── xfce4-power-manager.xml ──
+cat > "$XFCONF/xfce4-power-manager.xml" << 'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-power-manager" version="1.0">
+  <property name="xfce4-power-manager" type="empty">
+    <property name="lock-screen-suspend-hibernate" type="bool" value="false"/>
+    <property name="blank-on-ac" type="int" value="0"/>
+    <property name="blank-on-battery" type="int" value="0"/>
+    <property name="dpms-enabled" type="bool" value="false"/>
+    <property name="dpms-on-ac-sleep" type="uint" value="0"/>
+    <property name="dpms-on-ac-off" type="uint" value="0"/>
+    <property name="dpms-on-battery-sleep" type="uint" value="0"/>
+    <property name="dpms-on-battery-off" type="uint" value="0"/>
+    <property name="inactivity-on-ac" type="uint" value="0"/>
+    <property name="inactivity-on-battery" type="uint" value="0"/>
+    <property name="show-tray-icon" type="bool" value="true"/>
+  </property>
+</channel>
+XML
+
+# ── xfce4-desktop.xml ──
+cat > "$XFCONF/xfce4-desktop.xml" << 'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-desktop" version="1.0">
+  <property name="desktop-icons" type="empty">
+    <property name="style" type="int" value="0"/>
+  </property>
+</channel>
+XML
+
+# ── WhiskerMenu config ──
+mkdir -p /etc/skel/.config/xfce4/panel
+cat > /etc/skel/.config/xfce4/panel/whiskermenu-1.rc << 'RC'
+button-icon=/usr/share/phantom-os/phantom-menu-icon.png
+show-button-title=false
+panel-width=250
+favorites=mullvad-browser.desktop,thunar.desktop,xfce4-terminal.desktop
+recent-items-max=10
+RC
+
+# ── Mullvad Browser as default browser ──
+mkdir -p /usr/share/xfce4/helpers
+cat > /usr/share/xfce4/helpers/mullvad-browser.desktop << 'HELPER'
+[Desktop Entry]
+NoDisplay=true
+Version=0.9.4
+Encoding=UTF-8
+Type=X-XFCE-Helper
+X-XFCE-Helper-Name=Mullvad Browser
+X-XFCE-Helper-Role=WebBrowser
+X-XFCE-Helper-BinaryName=mullvad-browser
+X-XFCE-Helper-Commands=/usr/local/bin/mullvad-browser
+X-XFCE-Helper-CommandsWithParameter=/usr/local/bin/mullvad-browser "%s"
+HELPER
+
+cat > /etc/skel/.config/xfce4/helpers.rc << 'RC'
+WebBrowser=mullvad-browser
+RC
+
+# ── Thunar volman - disable automount ──
+mkdir -p /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml
+cat > /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/thunar-volman.xml << 'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="thunar-volman" version="1.0">
+  <property name="automount-drives" type="bool" value="false"/>
+  <property name="automount-media" type="bool" value="false"/>
+  <property name="autoopen-folder" type="bool" value="false"/>
+  <property name="autorun-audio" type="bool" value="false"/>
+  <property name="autorun-video" type="bool" value="false"/>
+  <property name="autorun-mixed" type="bool" value="false"/>
+  <property name="autorun-removable" type="bool" value="false"/>
+  <property name="autobrowse" type="bool" value="false"/>
+</channel>
+XML
+
+mkdir -p /etc/xdg/xfce4/xfconf/xfce-perchannel-xml
+cp /etc/skel/.config/xfce4/xfconf/xfce-perchannel-xml/*.xml /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/ 2>/dev/null || true
+
+echo "[Phantom] Hook 05-xfce-settings: DONE"

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=FreeTube
+Comment=Private YouTube client
+Exec=/opt/FreeTube/freetube
+Icon=freetube
+Terminal=false
+Categories=Video;Network;

@@ -1,0 +1,13 @@
+[Unit]
+Description=Zero Trace OS Random Hostname
+# Run AFTER live-config so we override the kernel hostname= parameter
+After=live-config.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/phantom-random-hostname
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

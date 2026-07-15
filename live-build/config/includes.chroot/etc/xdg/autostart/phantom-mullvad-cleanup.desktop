@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Phantom Mullvad Cleanup
+Comment=Clean Mullvad Browser lock files at login
+Exec=/usr/local/bin/phantom-mullvad-cleanup.sh
+Terminal=false
+Type=Application
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

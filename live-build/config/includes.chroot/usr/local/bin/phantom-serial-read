@@ -1,0 +1,60 @@
+#!/bin/bash
+LICENSE_FILE="/etc/phantom/license.key"
+LOG="/tmp/phantom-serial.log"
+
+mkdir -p /etc/phantom
+touch "$LOG"
+
+# If serial already loaded this boot, skip
+if [ -f "$LICENSE_FILE" ] && [ -s "$LICENSE_FILE" ]; then
+    echo "[$(date)] Serial already loaded: $(cat $LICENSE_FILE)" >> "$LOG"
+    exit 0
+fi
+
+# Find the boot device
+BOOT_PART=""
+if [ -d /run/live/medium ]; then
+    BOOT_PART=$(df /run/live/medium 2>/dev/null | tail -1 | awk '{print $1}')
+elif [ -d /lib/live/mount/medium ]; then
+    BOOT_PART=$(df /lib/live/mount/medium 2>/dev/null | tail -1 | awk '{print $1}')
+fi
+
+if [ -z "$BOOT_PART" ]; then
+    echo "[$(date)] No boot device detected — serial will be requested at login" >> "$LOG"
+    exit 0
+fi
+
+# Get parent disk device
+BOOT_DISK=$(lsblk -no PKNAME "$BOOT_PART" 2>/dev/null | head -1)
+if [ -z "$BOOT_DISK" ]; then
+    echo "[$(date)] Cannot detect parent disk — serial will be requested at login" >> "$LOG"
+    exit 0
+fi
+
+# EFI partition is partition 2
+EFI_PART="/dev/${BOOT_DISK}2"
+if [ ! -b "$EFI_PART" ]; then
+    echo "[$(date)] EFI partition $EFI_PART not found — serial will be requested at login" >> "$LOG"
+    exit 0
+fi
+
+# Mount EFI and read serial
+MOUNT_TMP=$(mktemp -d)
+mount -t vfat "$EFI_PART" "$MOUNT_TMP" 2>/dev/null
+if [ $? -ne 0 ]; then
+    echo "[$(date)] Cannot mount $EFI_PART — serial will be requested at login" >> "$LOG"
+    rmdir "$MOUNT_TMP"
+    exit 0
+fi
+
+if [ -f "$MOUNT_TMP/phantom-serial.txt" ]; then
+    SERIAL=$(cat "$MOUNT_TMP/phantom-serial.txt" | tr -d '[:space:]')
+    echo "$SERIAL" > "$LICENSE_FILE"
+    chmod 644 "$LICENSE_FILE"
+    echo "[$(date)] Serial loaded from EFI: $SERIAL" >> "$LOG"
+else
+    echo "[$(date)] No phantom-serial.txt on EFI — serial will be requested at login" >> "$LOG"
+fi
+
+umount "$MOUNT_TMP" 2>/dev/null
+rmdir "$MOUNT_TMP" 2>/dev/null || true

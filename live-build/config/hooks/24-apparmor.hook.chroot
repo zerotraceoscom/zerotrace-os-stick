@@ -1,0 +1,11 @@
+#!/bin/bash
+set -e
+echo "[Hook 24] Configuring AppArmor..."
+apt-get install -y apparmor apparmor-utils 2>/dev/null || true
+systemctl enable apparmor 2>/dev/null || true
+if command -v aa-enforce >/dev/null 2>&1; then
+    for profile in /etc/apparmor.d/*; do
+        aa-enforce "$profile" 2>/dev/null || true
+    done
+fi
+echo "[Hook 24] AppArmor configured."

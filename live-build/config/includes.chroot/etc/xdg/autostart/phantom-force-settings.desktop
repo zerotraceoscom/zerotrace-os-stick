@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Phantom Settings
+Exec=/usr/local/bin/phantom-force-settings.sh
+Hidden=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
